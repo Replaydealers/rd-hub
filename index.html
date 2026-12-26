@@ -1,13 +1,14 @@
 <!--
 ================================================================================
   RD Hub – Replay Dealers GbR
-  Version:  2.18.1
-  SW Cache: rd-hub-v97
+  Version:  2.19.0
+  SW Cache: rd-hub-v98
   Build:    dynamisch via GitHub API (letzter Commit auf main)
 ================================================================================
 
   CHANGELOG
   ─────────────────────────────────────────────────────────────────────────────
+  v2.19.0 (2026-12-26)  Neu: Schnäppchen-Alarm – eBay-Suchen (Schlagwörter, Zustand, Max-EK, Ausschlusswörter), Trefferliste, Einstellungen (Suchintervall, Nachrichtenzeiten, Gebühr, Region) und Push-Nachrichten über den Service Worker
   v2.18.1 (2026-10-11)  EK-Dialog: Status „abgeschlossen“ sobald ein Beleg dabei ist; kein Verkäufer-Prefill aus KIMP_Name (war PayPal/eBay); OCR des hochgeladenen Belegs schlägt Verkäufer, Datum und Kurzbeschreibung vor
   v2.18.0 (2026-10-11)  KIMP-Clearing: „Neuen Einkauf (EK) anlegen“ – EK-Dialog mit Lot-Vorschlag (nächste EK7xxxx-Nummer, Duplikat-Check), Verkäufer-Picker (EK-Lieferant/Mehrfach, Neuanlage mit Duplikat-Prüfung), Rechnung hochladen / Eigenbeleg Wareneinkauf / Beleg später → EK_Rechnungsdokument; verknüpft per KIMP_EK_Link. EK-Beleg wird in Verknüpfungen angezeigt und zählt beim Abschließen
   v2.17.0 (2026-10-11)  BA-Dialog: „Kein Beleg? → Eigenbeleg erzeugen“ – erzeugt im Browser (eigener PDF-Writer, keine Library) bei fehlendem Fremdbeleg (z. B. Kleinanzeigen-Privatkauf) ein Eigenbeleg-PDF (Belegnummer = KIMP-ID, Zahlungsempfänger, Grund, Aussteller) und legt damit die BA an; Vorsteuer = nein / USt 0 %
@@ -745,6 +746,23 @@ select.kimp-status-select:disabled{opacity:.6;cursor:default}
 .kimp-sug-retry{margin-top:4px;background:var(--card2);color:var(--text);border:.5px solid var(--border);border-radius:var(--radius-sm);padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;touch-action:manipulation}
 .ba-table th.kimp-th-sort{cursor:pointer;user-select:none;-webkit-user-select:none;white-space:nowrap;touch-action:manipulation}
 .ba-table th.kimp-th-sort:hover{color:var(--text)}
+/* SCHNÄPPCHEN-ALARM */
+.al-tab{display:flex;flex-direction:column;gap:12px}
+.al-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+#screen-alarm .ba-field input,#screen-alarm .ba-field select{font-size:16px;min-width:0;height:42px}
+#screen-alarm .sub-content{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.al-btn{padding:12px;border:.5px solid var(--border);border-radius:var(--radius-sm);background:var(--card2);color:var(--text);font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;touch-action:manipulation;width:100%}
+.al-btn-main{background:var(--green);color:#fff;border:none}
+.al-btn-danger{color:var(--accent)}
+.al-msg{background:var(--card2);border-radius:var(--radius-sm);padding:10px 12px;font-size:13px;line-height:1.4;flex-shrink:0}
+.al-msg-err{color:var(--accent);background:rgba(230,57,70,.12)}
+.al-row{display:flex;align-items:center;gap:12px}
+.al-row-main{flex:1;min-width:0;cursor:pointer}
+.al-title{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.al-sub{font-size:12px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.al-hit{display:flex;gap:12px;color:inherit;text-decoration:none}
+.al-hit img,.al-noimg{width:72px;height:72px;border-radius:var(--radius-sm);object-fit:cover;flex-shrink:0;background:var(--card2)}
+.al-noimg{display:flex;align-items:center;justify-content:center;font-size:24px}
 </style>
 </head>
 <body>
@@ -756,8 +774,8 @@ select.kimp-status-select:disabled{opacity:.6;cursor:default}
     <div class="rd">Replay Dealers</div>
     <div class="name">RD Hub</div>
     <div class="lock-versions">
-      <span>APP v2.18.1</span>
-      <span>SW rd-hub-v97</span>
+      <span>APP v2.19.0</span>
+      <span>SW rd-hub-v98</span>
     </div>
     <div class="lock-build-label" style="margin-top:14px">Letzter Build</div>
     <div class="lock-build" id="build-date">…</div>
@@ -802,6 +820,7 @@ select.kimp-status-select:disabled{opacity:.6;cursor:default}
     <div class="menu-tile active-tile" id="tile-ek"><div class="tile-accent"></div><div class="tile-icon">📊</div><div><div class="tile-label">Einkauf Auswertung</div><div class="tile-sub">Profit · Artikel · Status</div></div></div>
     <div class="menu-tile active-tile" id="tile-ba"><div class="tile-accent"></div><div class="tile-icon">📄</div><div><div class="tile-label">BA-Review</div><div class="tile-sub">Betriebsausgaben prüfen</div></div></div>
     <div class="menu-tile active-tile" id="tile-kimp"><div class="tile-accent"></div><div class="tile-icon">🧾</div><div><div class="tile-label">KIMP-Clearing</div><div class="tile-sub">Kontoauszüge prüfen</div></div></div>
+    <div class="menu-tile active-tile" id="tile-alarm"><div class="tile-accent"></div><div class="tile-icon">🔔</div><div><div class="tile-label">Schnäppchen-Alarm</div><div class="tile-sub">eBay · Suchen · Push</div></div></div>
     <div class="menu-tile inactive"><div class="tile-icon">🛒</div><div><div class="tile-label">Einkauf anlegen</div><div class="tile-sub">Kommt bald</div></div></div>
     <div class="menu-tile inactive"><div class="tile-icon">⚙️</div><div><div class="tile-label">Einstellungen</div><div class="tile-sub">Kommt bald</div></div></div>
   </div>
@@ -1089,6 +1108,7 @@ function checkPin() {
   if (pinInput === PIN) {
     showScreen('screen-home');
     fetchRate();
+    alOpenFromPush();
   } else {
     for (var i=0;i<6;i++) document.getElementById('d'+i).className = 'pin-dot error';
     document.getElementById('pin-error').textContent = 'Falscher Code';
@@ -8002,6 +8022,300 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </div>
 
 <!-- MENU OVERLAY -->
+<!-- SCHNÄPPCHEN-ALARM (v2.19.0) -->
+<div class="screen hidden" id="screen-alarm">
+  <div class="sub-header">
+    <button class="menu-btn" onclick="openMenu()">☰</button>
+    <button class="back-btn" onclick="goBack()">←</button>
+    <div class="sub-header-title">Schnäppchen-Alarm</div>
+    <button class="refresh-btn" style="margin-left:auto;width:32px;height:32px;padding:0;font-size:14px;flex-shrink:0" onclick="alLoad()" aria-label="Aktualisieren">↻</button>
+  </div>
+  <div class="sub-content">
+    <div class="kimp-pills-row" style="flex-shrink:0">
+      <button class="kimp-pill" type="button" data-al-tab="treffer" onclick="alShowTab('treffer')">Treffer</button>
+      <button class="kimp-pill" type="button" data-al-tab="suchen" onclick="alShowTab('suchen')">Suchen</button>
+      <button class="kimp-pill" type="button" data-al-tab="einst" onclick="alShowTab('einst')">Einstellungen</button>
+    </div>
+    <div id="al-msg" class="al-msg" style="display:none" role="status"></div>
+
+    <div id="al-tab-treffer" class="al-tab"></div>
+
+    <div id="al-tab-suchen" class="al-tab">
+      <button class="al-btn al-btn-main" type="button" onclick="alEditSearch(null)">+ Neue Suche</button>
+      <div id="al-search-list" class="al-tab"></div>
+      <form id="al-form" class="s-card al-tab" style="display:none" onsubmit="alSaveSearch(event)">
+        <div class="s-card-title" id="al-form-title" style="margin:0">Neue Suche</div>
+        <div class="ba-field"><label for="al-f-produkt">Name (erscheint in der Nachricht)</label><input id="al-f-produkt" autocomplete="off" placeholder="z. B. Expansion Pak N64" /></div>
+        <div class="ba-field"><label for="al-f-suche">Schlagwörter für eBay *</label><input id="al-f-suche" maxlength="100" autocomplete="off" placeholder="z. B. Nintendo 64 Expansion Pak" /></div>
+        <div class="ba-field"><label for="al-f-max">Max. Einkauf inkl. Versand (€) *</label><input id="al-f-max" inputmode="decimal" autocomplete="off" /></div>
+        <div class="ba-field"><label for="al-f-zustand">Zustand</label><select id="al-f-zustand"><option>nur funktionsfähig</option><option>defekt ok</option></select></div>
+        <div class="ba-field"><label for="al-f-aus">Ausschlusswörter (mit Komma, auch Wortteile)</label><input id="al-f-aus" autocomplete="off" placeholder="z. B. Hülle, Anleitung, Repro" /></div>
+        <div class="al-grid2">
+          <div class="ba-field"><label for="al-f-vk">Üblicher VK (€), für die Marge</label><input id="al-f-vk" inputmode="decimal" autocomplete="off" /></div>
+          <div class="ba-field"><label for="al-f-versand">Unser Versand beim Verkauf (€)</label><input id="al-f-versand" inputmode="decimal" autocomplete="off" /></div>
+        </div>
+        <div class="ba-field"><label for="al-f-kat">eBay-Kategorie-Nummer (optional)</label><input id="al-f-kat" inputmode="numeric" autocomplete="off" /></div>
+        <div class="s-toggle-row"><span>Aktiv</span><label class="switch"><input type="checkbox" id="al-f-aktiv" aria-label="Suche aktiv" /><span class="knob"></span></label></div>
+        <button class="al-btn al-btn-main" type="submit">Speichern</button>
+        <div class="al-grid2">
+          <button class="al-btn" type="button" onclick="alCloseForm()">Abbrechen</button>
+          <button class="al-btn al-btn-danger" type="button" id="al-f-delete" onclick="alDeleteSearch()">Löschen</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="al-tab-einst" class="al-tab">
+      <div class="s-card al-tab">
+        <div class="s-card-title" style="margin:0">Push-Nachrichten</div>
+        <button class="al-btn al-btn-main" type="button" id="al-push-btn" onclick="alEnablePush()">Push auf diesem Gerät aktivieren</button>
+        <div id="al-devices"></div>
+        <button class="al-btn" type="button" onclick="alTestPush()">Testnachricht anfordern</button>
+      </div>
+      <form class="s-card al-tab" onsubmit="alSaveSettings(event)">
+        <div class="s-card-title" style="margin:0">Wann und wie oft</div>
+        <div class="s-toggle-row"><span>Alarm aktiv</span><label class="switch"><input type="checkbox" id="al-s-aktiv" aria-label="Alarm aktiv" /><span class="knob"></span></label></div>
+        <div class="ba-field"><label for="al-s-intervall">eBay durchsuchen</label><select id="al-s-intervall" onchange="alRenderUsage()"><option value="5">alle 5 Minuten</option><option value="15">alle 15 Minuten</option><option value="30">alle 30 Minuten</option><option value="60">jede Stunde</option><option value="180">alle 3 Stunden</option></select></div>
+        <div class="ba-field"><label for="al-s-modus">Nachrichten</label><select id="al-s-modus" onchange="alToggleMode()"><option value="sofort">sofort bei Treffer</option><option value="gesammelt">gesammelt zu festen Uhrzeiten</option></select></div>
+        <div class="ba-field" id="al-s-zeiten-wrap"><label for="al-s-zeiten">Uhrzeiten (mit Komma)</label><input id="al-s-zeiten" autocomplete="off" placeholder="09:00, 13:00, 19:00" /></div>
+        <div id="al-s-fenster-wrap">
+          <div class="al-grid2">
+            <div class="ba-field"><label for="al-s-von">Nur von (leer = immer)</label><input id="al-s-von" type="time" /></div>
+            <div class="ba-field"><label for="al-s-bis">bis</label><input id="al-s-bis" type="time" /></div>
+          </div>
+        </div>
+        <div class="ba-field"><label for="al-s-region">Artikelstandort</label><select id="al-s-region"><option value="Europa">Europa (EU, ohne Zoll)</option><option value="Deutschland">nur Deutschland</option></select></div>
+        <div class="s-card-title" style="margin:8px 0 0">Marge</div>
+        <div class="al-grid2">
+          <div class="ba-field"><label for="al-s-gebuehr">eBay-Gebühr (%)</label><input id="al-s-gebuehr" inputmode="decimal" autocomplete="off" /></div>
+          <div class="ba-field"><label for="al-s-fix">Fixbetrag je Verkauf (€)</label><input id="al-s-fix" inputmode="decimal" autocomplete="off" /></div>
+        </div>
+        <div class="s-toggle-row"><span>Differenzbesteuerung abziehen</span><label class="switch"><input type="checkbox" id="al-s-diff" aria-label="Differenzbesteuerung abziehen" /><span class="knob"></span></label></div>
+        <button class="al-btn al-btn-main" type="submit">Einstellungen speichern</button>
+      </form>
+      <div class="s-card" id="al-status"></div>
+    </div>
+  </div>
+</div>
+<script>
+// ── SCHNÄPPCHEN-ALARM (v2.19.0) ──
+// Daten liegen in Airtable, gesucht und gesendet wird von der Cloud Function ebay-schnaeppchen-alarm.
+var AL_T = { searches:'Schnäppchen-Alarm', settings:'Alarm_Einstellungen', devices:'Alarm_Geraete', hits:'Alarm_Treffer' };
+var AL_SEARCH_FIELDS = ['Produkt','Aktiv','Suchbegriff','Max-EK inkl. Versand','Zustand','Ausschlusswörter','Üblicher VK','Eigene Versandkosten','Alarmtyp','eBay-Kategorie'];
+var AL_SETTING_FIELDS = ['Alarm_aktiv','Suchintervall_Min','Nachrichten_Modus','Nachrichten_Uhrzeiten','Nachrichten_Von','Nachrichten_Bis','Region','Gebuehr_Prozent','Gebuehr_Fix','Differenzbesteuerung','Status_Letzter_Lauf','Status_API_Abrufe','Status_Fehler','Push_Public_Key'];
+var alSearches = [], alSettings = null, alDevices = [], alHits = [], alEditId = null, alOpenAfterPin = location.hash === '#alarm';
+
+function alEl(id){ return document.getElementById(id); }
+function alEsc(s){ return escHtml(s == null ? '' : s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function alEur(n){ return typeof n === 'number' ? n.toFixed(2).replace('.', ',') + ' €' : '—'; }
+// Leer → null, ungültig → NaN
+function alNum(id){ var s = alEl(id).value.trim().replace(',', '.'); return s === '' ? null : (/^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN); }
+function alNumOut(n){ return typeof n === 'number' ? String(n).replace('.', ',') : ''; }
+// Nur echte eBay-Links anklickbar machen
+function alEbayUrl(u){ return /^https:\/\/www\.ebay\.[a-z.]+\//.test(u || '') ? u : ''; }
+function alImgUrl(u){ return /^https:\/\/i\.ebayimg\.com\//.test(u || '') ? u : ''; }
+function alMsg(text, isErr){
+  var el = alEl('al-msg');
+  el.textContent = text || '';
+  el.style.display = text ? '' : 'none';
+  el.classList.toggle('al-msg-err', !!isErr);
+}
+// Airtable meldet Fehler im Antworttext, nicht als Exception
+function alDone(cb){ return function(err, d){ var e = err || (d && d.error); if (e) alMsg('Fehler: ' + (e.message || e.type || e), true); else cb(d); }; }
+
+function alShowTab(tab){
+  ['treffer','suchen','einst'].forEach(function(t){ alEl('al-tab-' + t).style.display = t === tab ? '' : 'none'; });
+  document.querySelectorAll('[data-al-tab]').forEach(function(b){ b.classList.toggle('kimp-pill-active', b.getAttribute('data-al-tab') === tab); });
+  alMsg('');
+}
+function alLoad(){
+  alMsg('Lade…');
+  var open = 4;
+  function part(cb){ return alDone(function(d){ cb(d.records); if (--open === 0) alMsg(''); }); }
+  atGet(AL_T.hits, "IS_AFTER({Gefunden_am}, DATEADD(NOW(), -7, 'days'))", ['Titel','Produkt','Gefunden_am','Preis','Versand','Max_EK','Marge','Zustand','Land','Verkaeufertyp','Link','Bild'], part(function(r){ alHits = r; alRenderHits(); }));
+  atGet(AL_T.searches, 'TRUE()', AL_SEARCH_FIELDS, part(function(r){ alSearches = r; alRenderSearches(); alRenderUsage(); }));
+  atGet(AL_T.settings, 'TRUE()', AL_SETTING_FIELDS, part(function(r){ alSettings = r[0] || null; alRenderSettings(); }));
+  atGet(AL_T.devices, 'TRUE()', ['Geraet','Aktiv','Endpoint','Status'], part(function(r){ alDevices = r; alRenderDevices(); }));
+}
+function alOpen(){ if (!document.querySelector('[data-al-tab].kimp-pill-active')) alShowTab('treffer'); alLoad(); }
+
+// ── Treffer ──
+function alRenderHits(){
+  alHits.sort(function(a,b){ return String(b.fields.Gefunden_am).localeCompare(String(a.fields.Gefunden_am)); });
+  alEl('al-tab-treffer').innerHTML = alHits.length ? alHits.map(function(r){
+    var f = r.fields, url = alEbayUrl(f.Link), img = alImgUrl(f.Bild), d = new Date(f.Gefunden_am);
+    var total = (f.Preis || 0) + (f.Versand || 0);
+    var ship = typeof f.Versand !== 'number' ? 'Versand unklar' : (f.Versand === 0 ? 'Versand gratis' : '+ ' + alEur(f.Versand) + ' Versand');
+    var when = d.toLocaleString('de-DE', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+    var info = [f.Zustand, f.Verkaeufertyp, f.Land, when].filter(Boolean).join(' · ');
+    return '<a class="s-card al-hit"' + (url ? ' href="' + alEsc(url) + '" target="_blank" rel="noopener"' : '') + '>' +
+      (img ? '<img src="' + alEsc(img) + '" alt="" loading="lazy" />' : '<div class="al-noimg">🛒</div>') +
+      '<div style="min-width:0;flex:1"><div class="al-sub">' + alEsc(f.Produkt) + '</div><div class="al-title">' + alEsc(f.Titel) + '</div>' +
+      '<div style="margin-top:4px"><b>' + alEur(total) + '</b> <span class="al-sub">(' + alEur(f.Preis) + ' ' + ship + ', max. ' + alEur(f.Max_EK) + ')</span></div>' +
+      (typeof f.Marge === 'number' ? '<div style="font-weight:600;font-size:13px;color:var(--' + (f.Marge >= 0 ? 'green' : 'accent') + ')">Marge ca. ' + alEur(f.Marge) + '</div>' : '') +
+      '<div class="al-sub">' + alEsc(info) + '</div></div></a>';
+  }).join('') : '<div class="s-card al-sub">Keine Treffer in den letzten 7 Tagen.</div>';
+}
+
+// ── Suchen ──
+function alRenderSearches(){
+  alSearches.sort(function(a,b){ return String(a.fields.Produkt||'').localeCompare(String(b.fields.Produkt||''), 'de'); });
+  alEl('al-search-list').innerHTML = alSearches.length ? alSearches.map(function(r){
+    var f = r.fields;
+    return '<div class="s-card al-row"><div class="al-row-main" role="button" tabindex="0" onclick="alEditSearch(\'' + r.id + '\')">' +
+      '<div class="al-title">' + alEsc(f.Produkt || f.Suchbegriff || 'ohne Namen') + '</div>' +
+      '<div class="al-sub">„' + alEsc(f.Suchbegriff) + '“ · max. ' + alEur(f['Max-EK inkl. Versand']) + ' · ' + alEsc(f.Zustand || 'nur funktionsfähig') + '</div></div>' +
+      '<label class="switch"><input type="checkbox" aria-label="Aktiv" ' + (f.Aktiv ? 'checked' : '') + ' onchange="alToggleSearch(\'' + r.id + '\', this)" /><span class="knob"></span></label></div>';
+  }).join('') : '<div class="s-card al-sub">Noch keine Suche angelegt.</div>';
+}
+function alFind(list, id){ return list.filter(function(r){ return r.id === id; })[0]; }
+function alToggleSearch(id, box){
+  atPatch(AL_T.searches, id, {Aktiv: box.checked}, function(err, d){
+    var e = err || d.error;
+    if (e) { box.checked = !box.checked; alMsg('Fehler: ' + (e.message || e), true); return; }
+    alFind(alSearches, id).fields.Aktiv = box.checked; alRenderUsage();
+  });
+}
+function alEditSearch(id){
+  var f = id ? alFind(alSearches, id).fields : {Aktiv:true};
+  alEditId = id;
+  alEl('al-form-title').textContent = id ? 'Suche bearbeiten' : 'Neue Suche';
+  alEl('al-f-produkt').value = f.Produkt || '';
+  alEl('al-f-suche').value = f.Suchbegriff || '';
+  alEl('al-f-max').value = alNumOut(f['Max-EK inkl. Versand']);
+  alEl('al-f-zustand').value = f.Zustand || 'nur funktionsfähig';
+  alEl('al-f-aus').value = f['Ausschlusswörter'] || '';
+  alEl('al-f-vk').value = alNumOut(f['Üblicher VK']);
+  alEl('al-f-versand').value = alNumOut(f['Eigene Versandkosten']);
+  alEl('al-f-kat').value = f['eBay-Kategorie'] || '';
+  alEl('al-f-aktiv').checked = !!f.Aktiv;
+  alEl('al-f-delete').style.visibility = id ? '' : 'hidden';
+  alMsg('');
+  alEl('al-search-list').style.display = 'none';
+  alEl('al-form').style.display = '';
+}
+function alCloseForm(){ alEl('al-form').style.display = 'none'; alEl('al-search-list').style.display = ''; alMsg(''); }
+function alSaveSearch(ev){
+  ev.preventDefault();
+  var q = alEl('al-f-suche').value.trim(), max = alNum('al-f-max'), vk = alNum('al-f-vk'), ship = alNum('al-f-versand'), kat = alEl('al-f-kat').value.trim();
+  if (!q) return alMsg('Bitte Schlagwörter eintragen.', true);
+  if (!(max > 0)) return alMsg('Bitte einen maximalen Einkaufspreis eintragen, z. B. 24,90.', true);
+  if (Number.isNaN(vk) || Number.isNaN(ship)) return alMsg('Bitte Beträge als Zahl eintragen, z. B. 24,90.', true);
+  if (kat && !/^\d+$/.test(kat)) return alMsg('Die Kategorie-Nummer darf nur Ziffern enthalten.', true);
+  var fields = { Produkt: alEl('al-f-produkt').value.trim() || q, Suchbegriff: q, 'Max-EK inkl. Versand': max, Zustand: alEl('al-f-zustand').value,
+    'Ausschlusswörter': alEl('al-f-aus').value.trim(), 'Üblicher VK': vk, 'Eigene Versandkosten': ship, 'eBay-Kategorie': kat, Aktiv: alEl('al-f-aktiv').checked };
+  if (!alEditId) fields.Alarmtyp = 'Sofort-Kaufen';
+  alMsg('Speichere…');
+  var done = alDone(function(){ alCloseForm(); alLoad(); });
+  if (alEditId) atPatch(AL_T.searches, alEditId, fields, done); else atPost(AL_T.searches, fields, done);
+}
+function alDeleteSearch(){
+  if (!alEditId || !confirm('Diese Suche endgültig löschen?')) return;
+  atDelete(AL_T.searches, alEditId, alDone(function(){ alCloseForm(); alLoad(); }));
+}
+
+// ── Einstellungen ──
+function alToggleMode(){
+  var fixed = alEl('al-s-modus').value === 'gesammelt';
+  alEl('al-s-zeiten-wrap').style.display = fixed ? '' : 'none';
+  alEl('al-s-fenster-wrap').style.display = fixed ? 'none' : '';
+}
+function alRenderSettings(){
+  var f = alSettings ? alSettings.fields : {}, sel = alEl('al-s-intervall'), iv = String(f.Suchintervall_Min || 15);
+  if (!Array.prototype.some.call(sel.options, function(o){ return o.value === iv; })) sel.add(new Option('alle ' + iv + ' Minuten', iv));
+  sel.value = iv;
+  alEl('al-s-aktiv').checked = !!f.Alarm_aktiv;
+  alEl('al-s-modus').value = f.Nachrichten_Modus || 'sofort';
+  alEl('al-s-zeiten').value = f.Nachrichten_Uhrzeiten || '';
+  alEl('al-s-von').value = f.Nachrichten_Von || '';
+  alEl('al-s-bis').value = f.Nachrichten_Bis || '';
+  alEl('al-s-region').value = f.Region || 'Europa';
+  alEl('al-s-gebuehr').value = alNumOut(f.Gebuehr_Prozent);
+  alEl('al-s-fix').value = alNumOut(f.Gebuehr_Fix);
+  alEl('al-s-diff').checked = !!f.Differenzbesteuerung;
+  alToggleMode(); alRenderUsage();
+}
+function alRenderUsage(){
+  var f = alSettings ? alSettings.fields : {}, active = alSearches.filter(function(r){ return r.fields.Aktiv; }).length;
+  var plan = Math.round(active * 1440 / (+alEl('al-s-intervall').value || 15));
+  alEl('al-status').innerHTML = '<div class="s-card-title">Status</div>' +
+    '<div class="al-sub" style="line-height:1.7">Letzter Lauf: ' + alEsc(f.Status_Letzter_Lauf || 'noch keiner') +
+    '<br>eBay-Abrufe heute: ' + (f.Status_API_Abrufe || 0) + ' von 5.000' +
+    '<br>Geplant: mindestens ' + plan.toLocaleString('de-DE') + ' pro Tag bei ' + active + ' aktiven Suchen</div>' +
+    (plan > 4000 ? '<div class="al-msg al-msg-err" style="margin-top:8px">Zu viele Abrufe: Bitte seltener suchen oder Suchen abschalten.</div>' : '') +
+    (f.Status_Fehler ? '<div class="al-msg al-msg-err" style="margin-top:8px;white-space:pre-line">' + alEsc(f.Status_Fehler) + '</div>' : '');
+}
+function alSaveSettings(ev){
+  ev.preventDefault();
+  if (!alSettings) return alMsg('Einstellungen sind noch nicht geladen.', true);
+  var fee = alNum('al-s-gebuehr'), fix = alNum('al-s-fix'), mode = alEl('al-s-modus').value, from = alEl('al-s-von').value, to = alEl('al-s-bis').value;
+  if (fee === null || fix === null || Number.isNaN(fee) || Number.isNaN(fix) || fee > 100) return alMsg('Bitte Gebühr und Fixbetrag als Zahl eintragen (0 ist erlaubt).', true);
+  var times = alEl('al-s-zeiten').value.split(',').map(function(t){ return t.trim(); }).filter(Boolean);
+  if (mode === 'gesammelt' && (!times.length || !times.every(function(t){ return /^([01]?\d|2[0-3]):[0-5]\d$/.test(t); }))) return alMsg('Bitte Uhrzeiten so eintragen: 09:00, 13:00, 19:00', true);
+  if (mode === 'sofort' && !from !== !to) return alMsg('Bitte „von“ und „bis“ ausfüllen oder beide leer lassen.', true);
+  alMsg('Speichere…');
+  atPatch(AL_T.settings, alSettings.id, { Alarm_aktiv: alEl('al-s-aktiv').checked, Suchintervall_Min: +alEl('al-s-intervall').value, Nachrichten_Modus: mode,
+    Nachrichten_Uhrzeiten: times.join(', '), Nachrichten_Von: from, Nachrichten_Bis: to, Region: alEl('al-s-region').value,
+    Gebuehr_Prozent: fee, Gebuehr_Fix: fix, Differenzbesteuerung: alEl('al-s-diff').checked
+  }, alDone(function(d){ alSettings = d; alRenderSettings(); alMsg('Gespeichert.'); }));
+}
+
+// ── Push ──
+function alRenderDevices(){
+  alEl('al-devices').innerHTML = alDevices.length ? alDevices.map(function(r){
+    return '<div class="s-toggle-row"><span>' + alEsc(r.fields.Geraet || 'Gerät') + (r.fields.Status ? '<br><span class="al-sub">' + alEsc(r.fields.Status) + '</span>' : '') + '</span>' +
+      '<label class="switch"><input type="checkbox" aria-label="Push für dieses Gerät" ' + (r.fields.Aktiv ? 'checked' : '') + ' onchange="alToggleDevice(\'' + r.id + '\', this)" /><span class="knob"></span></label></div>';
+  }).join('') : '<div class="al-sub">Noch kein Gerät aktiviert.</div>';
+}
+function alToggleDevice(id, box){
+  atPatch(AL_T.devices, id, {Aktiv: box.checked}, function(err, d){ var e = err || d.error; if (e) { box.checked = !box.checked; alMsg('Fehler: ' + (e.message || e), true); } });
+}
+function alKeyBytes(b64){
+  var s = atob(b64.replace(/-/g,'+').replace(/_/g,'/') + '==='.slice((b64.length + 3) % 4)), out = new Uint8Array(s.length);
+  for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+async function alEnablePush(){
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    return alMsg('Push geht auf dem iPhone nur über das Hub-Symbol auf dem Home-Bildschirm: Hub in Safari öffnen, „Teilen“, „Zum Home-Bildschirm“, dann von dort starten.', true);
+  }
+  var key = alSettings && alSettings.fields.Push_Public_Key;
+  if (!key) return alMsg('Push ist noch nicht eingerichtet. Das geht, sobald der Alarm live geschaltet ist.', true);
+  try {
+    if (await Notification.requestPermission() !== 'granted') return alMsg('Mitteilungen sind nicht erlaubt. Bitte in den iPhone-Einstellungen unter „Mitteilungen“ → „RD Hub“ einschalten.', true);
+    var name = prompt('Name für dieses Gerät:', 'Mein iPhone');
+    if (!name) return alMsg('Abgebrochen.');
+    alMsg('Aktiviere…');
+    var reg = await navigator.serviceWorker.ready;
+    var old = await reg.pushManager.getSubscription();
+    if (old) await old.unsubscribe(); // immer frisch anmelden, passt so auch nach Schlüsselwechsel
+    var sub = (await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: alKeyBytes(key)})).toJSON();
+    var known = old && alDevices.filter(function(r){ return r.fields.Endpoint === old.endpoint; })[0];
+    var fields = {Geraet: name, Aktiv: true, Endpoint: sub.endpoint, P256dh: sub.keys.p256dh, Auth: sub.keys.auth, Status: ''};
+    var done = alDone(function(){ alTestPush(); });
+    if (known) atPatch(AL_T.devices, known.id, fields, done); else atPost(AL_T.devices, fields, done);
+  } catch (e) { alMsg('Aktivieren fehlgeschlagen: ' + e.message, true); }
+}
+function alTestPush(){
+  if (!alSettings) return alMsg('Einstellungen sind noch nicht geladen.', true);
+  atPatch(AL_T.settings, alSettings.id, {Test_Push: true}, alDone(function(){
+    atGet(AL_T.devices, 'TRUE()', ['Geraet','Aktiv','Endpoint','Status'], alDone(function(d){ alDevices = d.records; alRenderDevices(); }));
+    alMsg('Die Testnachricht kommt innerhalb von etwa 5 Minuten an alle aktiven Geräte.');
+  }));
+}
+// Klick auf eine Sammelnachricht: Alarm-Seite öffnen, bei gesperrtem Hub erst nach der PIN
+function alOpenFromPush(){
+  if (!alOpenAfterPin) return;
+  alOpenAfterPin = false;
+  history.replaceState(null, '', location.pathname);
+  alShowTab('treffer'); navTo('screen-alarm', alOpen);
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function(e){
+  if (e.data !== 'alarm') return;
+  alOpenAfterPin = true;
+  if (alEl('screen-lock').classList.contains('hidden')) alOpenFromPush();
+});
+addNav('tile-alarm', 'screen-alarm', alOpen);
+</script>
 <div id="menu-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;touch-action:none" onclick="closeMenu()"></div>
 <div id="menu-drawer" style="display:none;position:fixed;top:0;left:0;bottom:0;width:260px;background:var(--card);z-index:101;flex-direction:column;padding-top:env(safe-area-inset-top);box-shadow:4px 0 24px rgba(0,0,0,.4)">
   <div style="padding:16px 20px;border-bottom:.5px solid var(--border);display:flex;align-items:center;justify-content:space-between">
@@ -8016,6 +8330,7 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
     <div class="menu-nav-item" onclick="navTo('screen-ek')">📊 Einkauf Auswertung</div>
     <div class="menu-nav-item" onclick="navTo('screen-ba', loadBaList)">📄 BA-Review</div>
     <div class="menu-nav-item" onclick="navTo('screen-kimp', loadKimpList)">🧾 KIMP-Clearing</div>
+    <div class="menu-nav-item" onclick="navTo('screen-alarm', alOpen)">🔔 Schnäppchen-Alarm</div>
     <div style="height:.5px;background:var(--border);margin:8px 0"></div>
     <div class="menu-nav-item" onclick="lockApp()">🔒 Sperren</div>
   </div>
