@@ -1,13 +1,14 @@
 <!--
 ================================================================================
   RD Hub – Replay Dealers GbR
-  Version:  2.22.0
-  SW Cache: rd-hub-v102
+  Version:  2.23.0
+  SW Cache: rd-hub-v103
   Build:    dynamisch via GitHub API (letzter Commit auf main)
 ================================================================================
 
   CHANGELOG
   ─────────────────────────────────────────────────────────────────────────────
+  v2.23.0 (2026-12-27)  Sicherheit: keine Schlüssel mehr im Code. Airtable und Apps Scripts laufen über den Zwischendienst hub-api, Gerät einmal mit Passwort freischalten, PIN prüft der Server
   v2.22.0 (2026-12-26)  eBay-Alarm: „Produkte“ heißen jetzt „Suchaufträge“; eBay-Kategorie über Oberkategorie/Unterkategorien oder Suche wählbar (Liste in ebay-kategorien.txt)
   v2.21.0 (2026-12-26)  eBay-Alarm: Produkte in eigener Tabelle eBay_Suchliste, dazu wenige Regeln für alle Produkte (Suchintervall, Region, Mindestmarge, Gebühren, Push pro Gerät mit eigenen Zeiten)
   v2.20.0 (2026-12-26)  Schnäppchen-Alarm heißt jetzt „eBay-Alarm“ und nutzt zwei allgemeine Regeltabellen: Rule_Condition (WENN) und Rule_Action (DANN), verbunden über Kategorie + Typ + Regel; Empfänger pro Regel und Nachrichtenzeiten pro Gerät
@@ -117,7 +118,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-
 .screen.hidden{opacity:0;pointer-events:none;transform:scale(.97)}
 
 /* LOCK */
-#screen-lock{align-items:center;justify-content:center;gap:0;padding-bottom:env(safe-area-inset-bottom)}
+#screen-lock{z-index:10000;background:var(--bg);align-items:center;justify-content:center;gap:0;padding-bottom:env(safe-area-inset-bottom)}
 .lock-logo{margin-bottom:32px;text-align:center}
 .lock-logo .rd{font-size:13px;font-weight:700;letter-spacing:.2em;color:var(--accent);text-transform:uppercase;margin-bottom:4px}
 .lock-logo .name{font-size:26px;font-weight:700;color:var(--text);letter-spacing:-.5px}
@@ -135,7 +136,14 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-
 .numpad-btn{width:80px;height:80px;border-radius:50%;border:none;background:var(--card2);color:var(--text);font-size:24px;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .numpad-btn.del{font-size:20px;background:transparent;color:var(--muted)}
 .numpad-btn.empty{background:transparent;pointer-events:none}
-.pin-error-msg{margin-top:16px;font-size:13px;color:var(--accent);text-align:center;height:18px}
+.pin-error-msg{margin-top:16px;padding:0 20px;font-size:13px;color:var(--accent);text-align:center;min-height:18px}
+#device-form{display:none;flex-direction:column;gap:10px;width:min(320px,88vw)}
+#device-form p{font-size:13px;color:var(--muted);text-align:center;line-height:1.4;margin-bottom:4px}
+#device-form input{width:100%;padding:13px 14px;border-radius:var(--radius-sm);border:.5px solid var(--border);background:var(--card2);color:var(--text);font-size:16px}
+#device-form button{padding:14px;border:none;border-radius:var(--radius-sm);background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+#device-form button:disabled{opacity:.5}
+#screen-lock.needs-device #device-form{display:flex}
+#screen-lock.needs-device .pin-display,#screen-lock.needs-device .numpad{display:none}
 
 /* HOME */
 #screen-home{padding-bottom:env(safe-area-inset-bottom)}
@@ -779,8 +787,8 @@ select.kimp-status-select:disabled{opacity:.6;cursor:default}
     <div class="rd">Replay Dealers</div>
     <div class="name">RD Hub</div>
     <div class="lock-versions">
-      <span>APP v2.22.0</span>
-      <span>SW rd-hub-v102</span>
+      <span>APP v2.23.0</span>
+      <span>SW rd-hub-v103</span>
     </div>
     <div class="lock-build-label" style="margin-top:14px">Letzter Build</div>
     <div class="lock-build" id="build-date">…</div>
@@ -804,6 +812,12 @@ select.kimp-status-select:disabled{opacity:.6;cursor:default}
     <button class="numpad-btn" type="button" onclick="pinPress(0)">0</button>
     <button class="numpad-btn del" type="button" onclick="pinDel()">⌫</button>
   </div>
+  <form id="device-form">
+    <p>Dieses Gerät einmal mit dem Passwort freischalten. Danach reicht die PIN.</p>
+    <input id="device-name" type="text" placeholder="Name, z. B. iPhone Daniel" maxlength="40" autocomplete="off" required />
+    <input id="device-password" type="password" placeholder="Passwort" autocomplete="current-password" required />
+    <button type="submit" id="device-submit">Freischalten</button>
+  </form>
   <div class="pin-error-msg" id="pin-error"></div>
 </div>
 
@@ -1061,16 +1075,12 @@ select.kimp-status-select:disabled{opacity:.6;cursor:default}
 </div>
 
 <script>
-var AT_BASE = 'appwhhRzsznu1LTRX';
 var AT_TABLE = 'Artikel_2026';
-var AT_TOKEN = 'patNPI9NMOZC3ZJgh.5815eddd9a34b7821d4eebcd67395c1707f49ac7bc12ecf1910e7f0ba38bd7ec';
-// VK-Rechnungs- & Invoice-Processing-Web-Apps (Apps Script). Klartext analog AT_TOKEN —
-// Cloud-Run-Migration im Backlog. HUB_SECRET ist projekt-übergreifend identisch.
-var HUB_SECRET = 'K7pX9mZqW8nY2vR5tL3aB6cE4dH1jU0o';
-var VK_RECHNUNG_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzcsKXRFqr2UaNXatz9IXt7fi9m_LOgzRRb48nieApAmuFqK3z47FWHaeK9iTV2KJsQkg/exec';
-var VK_RECHNUNG_HUB_SECRET = HUB_SECRET;   // Alias für Bestandscode
-var INVOICE_PROCESSING_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzzS6I6gmvUSFeyM7cuW7KSVO1by9vpCZMro8f1vE6b5nd9fCDqkPWnjinovh5C7bww-g/exec';
-var PIN = '082024';
+// Zwischendienst (Google Cloud, Repo Replaydealers, cloud-run/hub-api). Nur er kennt die Schlüssel.
+// Hier niemals Schlüssel, Secrets oder PIN eintragen: diese Datei ist öffentlich.
+var HUB_API = 'https://hub-api-tgnv7rjusq-ey.a.run.app';
+var DEVICE_KEY = 'rd-hub-geraet';   // localStorage: Geräteschlüssel nach dem Freischalten
+var hubSession = null;              // Sitzung nach der PIN, nur im Arbeitsspeicher
 var lastArtikel = null;
 var skuRecordId = null;
 var skuArtikelNr = null;
@@ -1095,12 +1105,14 @@ var pinInput = '';
 var _pt=0;
 function pinPress(n) {
   var _t=Date.now();if(_t-_pt<250)return;_pt=_t;
-  if (pinInput.length >= 6) return;
+  if (pinBusy || pinInput.length >= 6) return;
+  if (!pinInput) lockMsg('');
   pinInput += String(n);
   updateDots();
   if (pinInput.length === 6) setTimeout(checkPin, 80);
 }
 function pinDel() {
+  if (pinBusy) return;
   pinInput = pinInput.slice(0,-1);
   updateDots();
 }
@@ -1109,18 +1121,81 @@ function updateDots() {
     document.getElementById('d'+i).className = 'pin-dot' + (i < pinInput.length ? ' filled' : '');
   }
 }
-function checkPin() {
-  if (pinInput === PIN) {
-    showScreen('screen-home');
-    fetchRate();
-    alOpenFromPush();
-  } else {
-    for (var i=0;i<6;i++) document.getElementById('d'+i).className = 'pin-dot error';
-    document.getElementById('pin-error').textContent = 'Falscher Code';
-    setTimeout(function(){ pinInput=''; updateDots(); document.getElementById('pin-error').textContent=''; }, 800);
-  }
+function deviceToken() { try { return localStorage.getItem(DEVICE_KEY) || ''; } catch (e) { return ''; } }
+function lockMsg(text) { document.getElementById('pin-error').textContent = text || ''; }
+function updateLockMode() { document.getElementById('screen-lock').classList.toggle('needs-device', !deviceToken()); }
+function hubPost(path, token, body) {
+  var headers = {'Content-Type':'application/json'};
+  if (token) headers.Authorization = 'Bearer ' + token;
+  return fetch(HUB_API + path, {method:'POST', headers:headers, body:JSON.stringify(body)}).then(function(r){ return r.json(); });
 }
-function lockApp() { pinInput=''; updateDots(); showScreen('screen-lock'); }
+var pinBusy = false, lockReturn = null;
+function checkPin() {
+  if (pinBusy) return;
+  pinBusy = true;
+  lockMsg('Einen Moment…');
+  hubPost('/pin', deviceToken(), {pin:pinInput}).then(function(d){
+    pinBusy = false;
+    if (d.sitzung) {
+      hubSession = d.sitzung;
+      lockMsg('');
+      pinInput = ''; updateDots();
+      if (lockReturn) showScreen(lockReturn, false); else showScreen('screen-home');
+      lockReturn = null;
+      fetchRate();
+      alOpenFromPush();
+      return;
+    }
+    if (d.error && d.error.type === 'GERAET_UNBEKANNT') { forgetDevice(); pinInput = ''; updateDots(); lockMsg(d.error.message); return; }
+    pinFailed((d.error && d.error.message) || 'Anmeldung fehlgeschlagen');
+  }).catch(function(){ pinBusy = false; pinFailed('Keine Verbindung. Bitte noch einmal.'); });
+}
+function pinFailed(text) {
+  for (var i=0;i<6;i++) document.getElementById('d'+i).className = 'pin-dot error';
+  lockMsg(text);
+  setTimeout(function(){ pinInput=''; updateDots(); }, 800);
+}
+function forgetDevice() { try { localStorage.removeItem(DEVICE_KEY); } catch (e) {} updateLockMode(); }
+function lockApp() { hubSession=null; lockReturn=null; pinInput=''; updateDots(); lockMsg(''); updateLockMode(); showScreen('screen-lock'); }
+
+// Sitzung abgelaufen oder Gerät gesperrt: Sperrbildschirm über die offene Seite legen, Eingaben bleiben erhalten
+function hubAuthLost(error) {
+  hubSession = null;
+  if (error.type === 'GERAET_UNBEKANNT') forgetDevice();
+  var cur = document.querySelector('.screen:not(.hidden)');
+  if (cur && cur.id === 'screen-lock') return;
+  lockReturn = cur ? cur.id : null;
+  pinInput = ''; updateDots(); updateLockMode();
+  showScreen('screen-lock', false);
+  lockMsg(error.message);
+}
+// Wie fetch, aber über den Zwischendienst und mit der laufenden Sitzung
+function hubFetch(path, opt) {
+  opt = Object.assign({}, opt);
+  opt.headers = Object.assign({}, opt.headers, {'Authorization':'Bearer ' + (hubSession || '')});
+  return fetch(HUB_API + path, opt).then(function(r){
+    if (r.status !== 401) return r;
+    return r.clone().json().then(function(d){ if (d && d.error) hubAuthLost(d.error); }, function(){}).then(function(){ return r; });
+  });
+}
+// Apps Script über den Zwischendienst. error ist immer ein Text.
+function hubScript(name, body) {
+  return hubFetch('/script/' + name, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+    .then(function(r){ return r.json(); })
+    .then(function(d){ if (d && d.error && d.error.message) d.error = d.error.message; return d; });
+}
+document.getElementById('device-form').addEventListener('submit', function(e){
+  e.preventDefault();
+  var btn = document.getElementById('device-submit'), pw = document.getElementById('device-password');
+  btn.disabled = true; lockMsg('Einen Moment…');
+  hubPost('/geraet', '', {passwort:pw.value, name:document.getElementById('device-name').value, app:'hub'}).then(function(d){
+    btn.disabled = false;
+    if (!d.token) { lockMsg((d.error && d.error.message) || 'Freischalten fehlgeschlagen'); return; }
+    try { localStorage.setItem(DEVICE_KEY, d.token); } catch (x) { lockMsg('Dieses Gerät erlaubt kein Speichern (privater Modus?).'); return; }
+    pw.value = ''; pw.blur(); lockMsg(''); updateLockMode();
+  }).catch(function(){ btn.disabled = false; lockMsg('Keine Verbindung. Bitte noch einmal.'); });
+});
+updateLockMode();
 
 // Numpad events
 (function(){
@@ -1188,10 +1263,10 @@ function atGet(table, filter, fields, cb) {
   var f = fields.map(function(field){ return 'fields[]=' + encodeURIComponent(field); }).join('&');
   var allRecords = [];
   function fetchPage(offset) {
-    var url = 'https://api.airtable.com/v0/' + AT_BASE + '/' + encodeURIComponent(table) +
+    var url = '/airtable/' + encodeURIComponent(table) +
       '?filterByFormula=' + encodeURIComponent(filter) + '&' + f + '&pageSize=100' +
       (offset ? '&offset=' + encodeURIComponent(offset) : '');
-    fetch(url, {headers:{'Authorization':'Bearer '+AT_TOKEN}})
+    hubFetch(url)
       .then(function(r){ return r.json(); })
       .then(function(d){
         if (d.error) { cb(new Error(d.error.message), null); return; }
@@ -1207,23 +1282,22 @@ function atGet(table, filter, fields, cb) {
   fetchPage(null);
 }
 function atPatch(table, recId, fields, cb) {
-  fetch('https://api.airtable.com/v0/' + AT_BASE + '/' + encodeURIComponent(table) + '/' + recId, {
+  hubFetch('/airtable/' + encodeURIComponent(table) + '/' + recId, {
     method:'PATCH',
-    headers:{'Authorization':'Bearer '+AT_TOKEN,'Content-Type':'application/json'},
+    headers:{'Content-Type':'application/json'},
     body:JSON.stringify({fields:fields})
   }).then(function(r){ return r.json(); }).then(function(d){ cb(null,d); }).catch(function(e){ cb(e,null); });
 }
 function atPost(table, fields, cb) {
-  fetch('https://api.airtable.com/v0/' + AT_BASE + '/' + encodeURIComponent(table), {
+  hubFetch('/airtable/' + encodeURIComponent(table), {
     method:'POST',
-    headers:{'Authorization':'Bearer '+AT_TOKEN,'Content-Type':'application/json'},
+    headers:{'Content-Type':'application/json'},
     body:JSON.stringify({fields:fields})
   }).then(function(r){ return r.json(); }).then(function(d){ cb(null,d); }).catch(function(e){ cb(e,null); });
 }
 function atDelete(table, recId, cb) {
-  fetch('https://api.airtable.com/v0/' + AT_BASE + '/' + encodeURIComponent(table) + '/' + recId, {
-    method:'DELETE',
-    headers:{'Authorization':'Bearer '+AT_TOKEN}
+  hubFetch('/airtable/' + encodeURIComponent(table) + '/' + recId, {
+    method:'DELETE'
   }).then(function(r){ return r.json(); }).then(function(d){ cb(null,d); }).catch(function(e){ cb(e,null); });
 }
 
@@ -1233,9 +1307,7 @@ var atSchemaPromise = null;
 
 function atLoadSchema() {
   if (atSchemaPromise) return atSchemaPromise;
-  atSchemaPromise = fetch('https://api.airtable.com/v0/meta/bases/' + AT_BASE + '/tables', {
-    headers: { 'Authorization': 'Bearer ' + AT_TOKEN }
-  })
+  atSchemaPromise = hubFetch('/airtable/schema')
     .then(function(r){ return r.json(); })
     .then(function(d){
       if (!d || !d.tables) return;
@@ -1601,9 +1673,7 @@ function openArtikelDetail(rec) {
       ekLotEl.textContent = ekLotResolveCache[ekRecId];
     } else {
       ekLotEl.textContent = '…';
-      fetch('https://api.airtable.com/v0/' + AT_BASE + '/Einkauf_2026/' + ekRecId, {
-        headers: { 'Authorization': 'Bearer ' + AT_TOKEN }
-      })
+      hubFetch('/airtable/Einkauf_2026/' + ekRecId)
         .then(function(r){ return r.json(); })
         .then(function(rec){
           var lotName = (rec && rec.fields && rec.fields['EK_Lot']) || 'nicht gesetzt';
@@ -1627,7 +1697,7 @@ function openArtikelDetail(rec) {
   var vkLotRaw = f['ITEM_VK_Lot'];
   var vkRecId = Array.isArray(vkLotRaw) ? vkLotRaw[0] : (typeof vkLotRaw === 'string' ? vkLotRaw : '');
   if (vkRecId) {
-    fetch('https://api.airtable.com/v0/' + AT_BASE + '/Verkauf_2026/' + vkRecId, { headers: { 'Authorization': 'Bearer ' + AT_TOKEN } })
+    hubFetch('/airtable/Verkauf_2026/' + vkRecId)
       .then(function(r){ return r.json(); })
       .then(function(vkRec){
         if (!vkRec || !vkRec.fields) { document.getElementById('a-vk-lot').textContent = 'nicht gesetzt'; return; }
@@ -2584,7 +2654,7 @@ function openBaDetail(recId) {
   msg.textContent = 'Lade…';
   msg.style.color = 'var(--muted)';
 
-  fetch('https://api.airtable.com/v0/' + AT_BASE + '/Betriebsausgaben_2026/' + recId, {headers:{'Authorization':'Bearer '+AT_TOKEN}})
+  hubFetch('/airtable/Betriebsausgaben_2026/' + recId)
     .then(function(r){ return r.json(); })
     .then(function(rec) {
       if (rec.error) { msg.textContent='Fehler: '+rec.error.message; msg.style.color='var(--accent)'; return; }
@@ -2774,10 +2844,9 @@ function baUploadPdf(file) {
     var recId = baCurrentRec.id;
     document.getElementById('ba-pdf-uploading-text').textContent = 'PDF wird hochgeladen…';
     document.getElementById('ba-pdf-uploading').style.display = 'flex';
-    fetch('https://content.airtable.com/v0/' + AT_BASE + '/' + recId + '/' +
-          encodeURIComponent('BA_Beleg') + '/uploadAttachment', {
+    hubFetch('/airtable/upload/' + recId + '/BA_Beleg', {
       method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + AT_TOKEN, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contentType: file.type || 'application/pdf',
         filename: file.name || 'beleg.pdf',
@@ -2790,8 +2859,7 @@ function baUploadPdf(file) {
         throw new Error((d.error && (d.error.message || d.error.type)) || 'Upload-Fehler');
       }
       // Frischen Record nachladen → zuverlässige BA_Beleg-URL für den Viewer.
-      return fetch('https://api.airtable.com/v0/' + AT_BASE + '/Betriebsausgaben_2026/' + recId,
-                   { headers: { 'Authorization': 'Bearer ' + AT_TOKEN } }).then(function(r){ return r.json(); });
+      return hubFetch('/airtable/Betriebsausgaben_2026/' + recId).then(function(r){ return r.json(); });
     })
     .then(function(rec){
       document.getElementById('ba-pdf-uploading').style.display = 'none';
@@ -2864,9 +2932,7 @@ function partnerLabel(f) {
 // Holt einen Partner-Record asynchron und aktualisiert baCurrentPartner + Info-Zeile.
 function fetchPartner(recId) {
   if (!recId) return;
-  fetch('https://api.airtable.com/v0/' + AT_BASE + '/Partnerdaten_2026/' + recId, {
-    headers: { 'Authorization': 'Bearer ' + AT_TOKEN }
-  })
+  hubFetch('/airtable/Partnerdaten_2026/' + recId)
     .then(function(r){ return r.json(); })
     .then(function(rec){
       if (rec && rec.id && !rec.error) {
@@ -3831,7 +3897,7 @@ function baReloadDetail() {
     btn.classList.remove('is-spinning');
     btn.disabled = false;
   }
-  fetch('https://api.airtable.com/v0/' + AT_BASE + '/Betriebsausgaben_2026/' + recId, {headers:{'Authorization':'Bearer '+AT_TOKEN}})
+  hubFetch('/airtable/Betriebsausgaben_2026/' + recId)
     .then(function(r){ return r.json(); })
     .then(function(rec){
       if (rec.error) {
@@ -4192,9 +4258,7 @@ document.addEventListener('DOMContentLoaded', function setupBa() {
     var origText = btn.textContent;
     btn.textContent = 'Lade…';
     btn.disabled = true;
-    fetch('https://api.airtable.com/v0/' + AT_BASE + '/Partnerdaten_2026/' + baCurrentPartner.id, {
-      headers: { 'Authorization': 'Bearer ' + AT_TOKEN }
-    })
+    hubFetch('/airtable/Partnerdaten_2026/' + baCurrentPartner.id)
       .then(function(r){ return r.json(); })
       .then(function(rec){
         btn.textContent = origText;
@@ -4827,7 +4891,7 @@ function setupKimpMailLink(f){
 function kimpFetchLinked(table, recId, cb){
   var key=table+'/'+recId;
   if (kimpLinkedCache[key]){ cb(kimpLinkedCache[key]); return; }
-  fetch('https://api.airtable.com/v0/'+AT_BASE+'/'+encodeURIComponent(table)+'/'+recId, { headers:{'Authorization':'Bearer '+AT_TOKEN} })
+  hubFetch('/airtable/' + encodeURIComponent(table)+'/'+recId)
     .then(function(r){ return r.json(); })
     .then(function(rec){ if (rec&&rec.id&&!rec.error){ kimpLinkedCache[key]=rec.fields; cb(rec.fields); } else cb(null); })
     .catch(function(){ cb(null); });
@@ -5169,18 +5233,7 @@ function kimpGenerateRechnung(vkLot, vkRecordId, btn){
     if (btn){ btn.disabled=false; btn.textContent='📝 Rechnung erzeugen'; }
   }
   kimpSetMsg('Erzeuge Rechnung für '+vkLot+'…');
-  fetch(VK_RECHNUNG_WEBAPP_URL, {
-    method:'POST',
-    // text/plain vermeidet CORS-Preflight (Apps Script liest e.postData.contents als JSON-String).
-    headers:{ 'Content-Type':'text/plain;charset=utf-8' },
-    redirect:'follow',
-    body:JSON.stringify({ vkLot:vkLot, secret:VK_RECHNUNG_HUB_SECRET })
-  }).then(function(r){
-    return r.text();
-  }).then(function(txt){
-    var res;
-    try { res=JSON.parse(txt); }
-    catch(e){ fail('Fehler: Ungültige Antwort'); return; }
+  hubScript('rechnung', { vkLot:vkLot }).then(function(res){
     if (res && res.ok===true && res.url){
       // Match-Cache lokal erweitern (kein Full-Refresh).
       var mcf=kimpVkCacheFields(vkRecordId);
@@ -6182,10 +6235,7 @@ function kimpNewEkRunOcr(file, mime){
     var b64 = String(fr.result).split(',')[1] || '';
     var pEl = document.getElementById('kimp-newek-partner');
     var oldPh = pEl.placeholder; pEl.placeholder = 'Beleg wird ausgewertet…';
-    fetch(INVOICE_PROCESSING_WEBAPP_URL, {
-      method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({ action:'ocr_extract', secret:HUB_SECRET, pdf_base64:b64, mime_type:mime })
-    }).then(function(r){ return r.json(); }).then(function(res){
+    hubScript('beleg', { action:'ocr_extract', pdf_base64:b64, mime_type:mime }).then(function(res){
       pEl.placeholder = oldPh;
       var d = res && res.ok && res.data; if (!d) return;
       if (d.datum) document.getElementById('kimp-newek-datum').value = d.datum;
@@ -6362,9 +6412,9 @@ function kimpNewEkSubmit(){
       }
       if (!beleg){ linkKimp(''); return; }
       busy(true, 'Lade Beleg hoch…');
-      fetch('https://content.airtable.com/v0/' + AT_BASE + '/' + ekId + '/' + encodeURIComponent('EK_Rechnungsdokument') + '/uploadAttachment', {
+      hubFetch('/airtable/upload/' + ekId + '/EK_Rechnungsdokument', {
         method:'POST',
-        headers:{ 'Authorization':'Bearer ' + AT_TOKEN, 'Content-Type':'application/json' },
+        headers:{ 'Content-Type':'application/json' },
         body:JSON.stringify({ contentType:beleg.mime, filename:beleg.name, file:beleg.b64 })
       }).then(function(r){ return r.json(); }).then(function(d){
         linkKimp(d && d.error ? 'Beleg-Upload fehlgeschlagen: ' + (d.error.message || d.error.type) : '');
@@ -6543,12 +6593,7 @@ function kimpNewBaRunOcr(){
   document.getElementById('kimp-newba-ocr').style.display='flex';
   document.getElementById('kimp-newba-ocr-text').textContent='PDF wird ausgewertet…';
   kimpNewBaSetFieldsDisabled(true);
-  fetch(INVOICE_PROCESSING_WEBAPP_URL, {
-    method:'POST',
-    headers:{'Content-Type':'text/plain;charset=utf-8'},  // Apps Script doPost: text/plain vermeidet CORS-Preflight
-    body:JSON.stringify({ action:'ocr_extract', secret:HUB_SECRET, pdf_base64:kimpNewBaPdfBase64, mime_type:kimpNewBaPdfMime })
-  })
-  .then(function(r){ return r.json(); })
+  hubScript('beleg', { action:'ocr_extract', pdf_base64:kimpNewBaPdfBase64, mime_type:kimpNewBaPdfMime })
   .then(function(res){
     document.getElementById('kimp-newba-ocr').style.display='none';
     kimpNewBaSetFieldsDisabled(false);
@@ -6974,19 +7019,13 @@ function kimpNewBaOnSave(data, pdf, done){
   };
   var payload = {
     action: 'create_ba',
-    secret: HUB_SECRET,
     kimp_id: (kimpCurrentRec.fields && kimpCurrentRec.fields['KIMP_ID']) || '',
     kimp_record_id: kimpCurrentRec.id,
     pdf_base64: pdf.base64,
     mime_type: pdf.mime,
     ba_data: ba_data
   };
-  fetch(INVOICE_PROCESSING_WEBAPP_URL, {
-    method:'POST',
-    headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body: JSON.stringify(payload)
-  })
-  .then(function(r){ return r.json(); })
+  hubScript('beleg', payload)
   .then(function(res){
     if (!(res && res.ok && res.ba_record_id)){ done(new Error(kimpNewBaErrMsg(res))); return; }
     // Steuerliche Vollständigkeit nachziehen (Felder, die create_ba nicht setzt) +
@@ -8167,11 +8206,11 @@ async function alFetchAll(){
 // Mehrere Zeilen in einem Aufruf (Airtable: höchstens 10). Fehler stehen im Antworttext.
 async function alBatch(method, table, rows){
   for (var i = 0; i < rows.length; i += 10) {
-    var part = rows.slice(i, i + 10), url = 'https://api.airtable.com/v0/' + AT_BASE + '/' + encodeURIComponent(table);
-    var opt = {method: method, headers: {'Authorization':'Bearer ' + AT_TOKEN, 'Content-Type':'application/json'}};
+    var part = rows.slice(i, i + 10), url = '/airtable/' + encodeURIComponent(table);
+    var opt = {method: method, headers: {'Content-Type':'application/json'}};
     if (method === 'DELETE') url += '?' + part.map(function(id){ return 'records[]=' + encodeURIComponent(id); }).join('&');
     else opt.body = JSON.stringify({records: part});
-    var d = await (await fetch(url, opt)).json();
+    var d = await (await hubFetch(url, opt)).json();
     if (d.error) throw new Error(d.error.message || d.error.type || d.error);
   }
 }
