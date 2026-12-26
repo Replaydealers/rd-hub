@@ -1,13 +1,14 @@
 <!--
 ================================================================================
   RD Hub – Replay Dealers GbR
-  Version:  2.19.0
-  SW Cache: rd-hub-v98
+  Version:  2.19.1
+  SW Cache: rd-hub-v99
   Build:    dynamisch via GitHub API (letzter Commit auf main)
 ================================================================================
 
   CHANGELOG
   ─────────────────────────────────────────────────────────────────────────────
+  v2.19.1 (2026-12-26)  Schnäppchen-Alarm: Seite startet mit „Suchen“, Knopf „+ Neue Suche eintragen“ auch bei den Treffern
   v2.19.0 (2026-12-26)  Neu: Schnäppchen-Alarm – eBay-Suchen (Schlagwörter, Zustand, Max-EK, Ausschlusswörter), Trefferliste, Einstellungen (Suchintervall, Nachrichtenzeiten, Gebühr, Region) und Push-Nachrichten über den Service Worker
   v2.18.1 (2026-10-11)  EK-Dialog: Status „abgeschlossen“ sobald ein Beleg dabei ist; kein Verkäufer-Prefill aus KIMP_Name (war PayPal/eBay); OCR des hochgeladenen Belegs schlägt Verkäufer, Datum und Kurzbeschreibung vor
   v2.18.0 (2026-10-11)  KIMP-Clearing: „Neuen Einkauf (EK) anlegen“ – EK-Dialog mit Lot-Vorschlag (nächste EK7xxxx-Nummer, Duplikat-Check), Verkäufer-Picker (EK-Lieferant/Mehrfach, Neuanlage mit Duplikat-Prüfung), Rechnung hochladen / Eigenbeleg Wareneinkauf / Beleg später → EK_Rechnungsdokument; verknüpft per KIMP_EK_Link. EK-Beleg wird in Verknüpfungen angezeigt und zählt beim Abschließen
@@ -774,8 +775,8 @@ select.kimp-status-select:disabled{opacity:.6;cursor:default}
     <div class="rd">Replay Dealers</div>
     <div class="name">RD Hub</div>
     <div class="lock-versions">
-      <span>APP v2.19.0</span>
-      <span>SW rd-hub-v98</span>
+      <span>APP v2.19.1</span>
+      <span>SW rd-hub-v99</span>
     </div>
     <div class="lock-build-label" style="margin-top:14px">Letzter Build</div>
     <div class="lock-build" id="build-date">…</div>
@@ -820,7 +821,7 @@ select.kimp-status-select:disabled{opacity:.6;cursor:default}
     <div class="menu-tile active-tile" id="tile-ek"><div class="tile-accent"></div><div class="tile-icon">📊</div><div><div class="tile-label">Einkauf Auswertung</div><div class="tile-sub">Profit · Artikel · Status</div></div></div>
     <div class="menu-tile active-tile" id="tile-ba"><div class="tile-accent"></div><div class="tile-icon">📄</div><div><div class="tile-label">BA-Review</div><div class="tile-sub">Betriebsausgaben prüfen</div></div></div>
     <div class="menu-tile active-tile" id="tile-kimp"><div class="tile-accent"></div><div class="tile-icon">🧾</div><div><div class="tile-label">KIMP-Clearing</div><div class="tile-sub">Kontoauszüge prüfen</div></div></div>
-    <div class="menu-tile active-tile" id="tile-alarm"><div class="tile-accent"></div><div class="tile-icon">🔔</div><div><div class="tile-label">Schnäppchen-Alarm</div><div class="tile-sub">eBay · Suchen · Push</div></div></div>
+    <div class="menu-tile active-tile" id="tile-alarm"><div class="tile-accent"></div><div class="tile-icon">🔔</div><div><div class="tile-label">Schnäppchen-Alarm</div><div class="tile-sub">Suchen eintragen · Treffer</div></div></div>
     <div class="menu-tile inactive"><div class="tile-icon">🛒</div><div><div class="tile-label">Einkauf anlegen</div><div class="tile-sub">Kommt bald</div></div></div>
     <div class="menu-tile inactive"><div class="tile-icon">⚙️</div><div><div class="tile-label">Einstellungen</div><div class="tile-sub">Kommt bald</div></div></div>
   </div>
@@ -8032,16 +8033,19 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   </div>
   <div class="sub-content">
     <div class="kimp-pills-row" style="flex-shrink:0">
-      <button class="kimp-pill" type="button" data-al-tab="treffer" onclick="alShowTab('treffer')">Treffer</button>
       <button class="kimp-pill" type="button" data-al-tab="suchen" onclick="alShowTab('suchen')">Suchen</button>
+      <button class="kimp-pill" type="button" data-al-tab="treffer" onclick="alShowTab('treffer')">Treffer</button>
       <button class="kimp-pill" type="button" data-al-tab="einst" onclick="alShowTab('einst')">Einstellungen</button>
     </div>
     <div id="al-msg" class="al-msg" style="display:none" role="status"></div>
 
-    <div id="al-tab-treffer" class="al-tab"></div>
+    <div id="al-tab-treffer" class="al-tab">
+      <button class="al-btn al-btn-main" type="button" onclick="alNewSearch()">+ Neue Suche eintragen</button>
+      <div id="al-hit-list" class="al-tab"></div>
+    </div>
 
     <div id="al-tab-suchen" class="al-tab">
-      <button class="al-btn al-btn-main" type="button" onclick="alEditSearch(null)">+ Neue Suche</button>
+      <button class="al-btn al-btn-main" type="button" onclick="alNewSearch()">+ Neue Suche eintragen</button>
       <div id="al-search-list" class="al-tab"></div>
       <form id="al-form" class="s-card al-tab" style="display:none" onsubmit="alSaveSearch(event)">
         <div class="s-card-title" id="al-form-title" style="margin:0">Neue Suche</div>
@@ -8136,12 +8140,12 @@ function alLoad(){
   atGet(AL_T.settings, 'TRUE()', AL_SETTING_FIELDS, part(function(r){ alSettings = r[0] || null; alRenderSettings(); }));
   atGet(AL_T.devices, 'TRUE()', ['Geraet','Aktiv','Endpoint','Status'], part(function(r){ alDevices = r; alRenderDevices(); }));
 }
-function alOpen(){ if (!document.querySelector('[data-al-tab].kimp-pill-active')) alShowTab('treffer'); alLoad(); }
+function alOpen(){ if (!document.querySelector('[data-al-tab].kimp-pill-active')) alShowTab('suchen'); alLoad(); }
 
 // ── Treffer ──
 function alRenderHits(){
   alHits.sort(function(a,b){ return String(b.fields.Gefunden_am).localeCompare(String(a.fields.Gefunden_am)); });
-  alEl('al-tab-treffer').innerHTML = alHits.length ? alHits.map(function(r){
+  alEl('al-hit-list').innerHTML = alHits.length ? alHits.map(function(r){
     var f = r.fields, url = alEbayUrl(f.Link), img = alImgUrl(f.Bild), d = new Date(f.Gefunden_am);
     var total = (f.Preis || 0) + (f.Versand || 0);
     var ship = typeof f.Versand !== 'number' ? 'Versand unklar' : (f.Versand === 0 ? 'Versand gratis' : '+ ' + alEur(f.Versand) + ' Versand');
@@ -8165,7 +8169,7 @@ function alRenderSearches(){
       '<div class="al-title">' + alEsc(f.Produkt || f.Suchbegriff || 'ohne Namen') + '</div>' +
       '<div class="al-sub">„' + alEsc(f.Suchbegriff) + '“ · max. ' + alEur(f['Max-EK inkl. Versand']) + ' · ' + alEsc(f.Zustand || 'nur funktionsfähig') + '</div></div>' +
       '<label class="switch"><input type="checkbox" aria-label="Aktiv" ' + (f.Aktiv ? 'checked' : '') + ' onchange="alToggleSearch(\'' + r.id + '\', this)" /><span class="knob"></span></label></div>';
-  }).join('') : '<div class="s-card al-sub">Noch keine Suche angelegt.</div>';
+  }).join('') : '<div class="s-card al-sub">Noch keine Suche angelegt. Tippe oben auf „+ Neue Suche eintragen“.</div>';
 }
 function alFind(list, id){ return list.filter(function(r){ return r.id === id; })[0]; }
 function alToggleSearch(id, box){
@@ -8175,6 +8179,7 @@ function alToggleSearch(id, box){
     alFind(alSearches, id).fields.Aktiv = box.checked; alRenderUsage();
   });
 }
+function alNewSearch(){ alShowTab('suchen'); alEditSearch(null); }
 function alEditSearch(id){
   var f = id ? alFind(alSearches, id).fields : {Aktiv:true};
   alEditId = id;
