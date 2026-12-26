@@ -1,5 +1,5 @@
 // Service Worker - kein Caching, immer frisch vom Server
-// Version: rd-hub-v99 (RD Hub v2.19.1)
+// Version: rd-hub-v100 (RD Hub v2.20.0)
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
   e.waitUntil(
@@ -11,11 +11,11 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(e.request));
 });
 
-// Schnäppchen-Alarm: Push anzeigen (iOS verlangt zu jedem Push eine sichtbare Nachricht)
+// eBay-Alarm: Push anzeigen (iOS verlangt zu jedem Push eine sichtbare Nachricht)
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch (err) { /* leere Nachricht: Standardtext */ }
-  e.waitUntil(self.registration.showNotification(d.title || 'Schnäppchen-Alarm', {
+  e.waitUntil(self.registration.showNotification(d.title || 'eBay-Alarm', {
     body: d.body || '', icon: 'icon.png', tag: d.tag || undefined, data: { url: d.url || '' }
   }));
 });
