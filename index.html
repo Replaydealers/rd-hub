@@ -1,13 +1,14 @@
 <!--
 ================================================================================
   RD Hub – Replay Dealers GbR
-  Version:  2.21.0
-  SW Cache: rd-hub-v101
+  Version:  2.22.0
+  SW Cache: rd-hub-v102
   Build:    dynamisch via GitHub API (letzter Commit auf main)
 ================================================================================
 
   CHANGELOG
   ─────────────────────────────────────────────────────────────────────────────
+  v2.22.0 (2026-12-26)  eBay-Alarm: „Produkte“ heißen jetzt „Suchaufträge“; eBay-Kategorie über Oberkategorie/Unterkategorien oder Suche wählbar (Liste in ebay-kategorien.txt)
   v2.21.0 (2026-12-26)  eBay-Alarm: Produkte in eigener Tabelle eBay_Suchliste, dazu wenige Regeln für alle Produkte (Suchintervall, Region, Mindestmarge, Gebühren, Push pro Gerät mit eigenen Zeiten)
   v2.20.0 (2026-12-26)  Schnäppchen-Alarm heißt jetzt „eBay-Alarm“ und nutzt zwei allgemeine Regeltabellen: Rule_Condition (WENN) und Rule_Action (DANN), verbunden über Kategorie + Typ + Regel; Empfänger pro Regel und Nachrichtenzeiten pro Gerät
   v2.19.1 (2026-12-26)  Schnäppchen-Alarm: Seite startet mit „Suchen“, Knopf „+ Neue Suche eintragen“ auch bei den Treffern
@@ -778,8 +779,8 @@ select.kimp-status-select:disabled{opacity:.6;cursor:default}
     <div class="rd">Replay Dealers</div>
     <div class="name">RD Hub</div>
     <div class="lock-versions">
-      <span>APP v2.21.0</span>
-      <span>SW rd-hub-v101</span>
+      <span>APP v2.22.0</span>
+      <span>SW rd-hub-v102</span>
     </div>
     <div class="lock-build-label" style="margin-top:14px">Letzter Build</div>
     <div class="lock-build" id="build-date">…</div>
@@ -824,7 +825,7 @@ select.kimp-status-select:disabled{opacity:.6;cursor:default}
     <div class="menu-tile active-tile" id="tile-ek"><div class="tile-accent"></div><div class="tile-icon">📊</div><div><div class="tile-label">Einkauf Auswertung</div><div class="tile-sub">Profit · Artikel · Status</div></div></div>
     <div class="menu-tile active-tile" id="tile-ba"><div class="tile-accent"></div><div class="tile-icon">📄</div><div><div class="tile-label">BA-Review</div><div class="tile-sub">Betriebsausgaben prüfen</div></div></div>
     <div class="menu-tile active-tile" id="tile-kimp"><div class="tile-accent"></div><div class="tile-icon">🧾</div><div><div class="tile-label">KIMP-Clearing</div><div class="tile-sub">Kontoauszüge prüfen</div></div></div>
-    <div class="menu-tile active-tile" id="tile-alarm"><div class="tile-accent"></div><div class="tile-icon">🔔</div><div><div class="tile-label">eBay-Alarm</div><div class="tile-sub">Produkte · Treffer · Regeln</div></div></div>
+    <div class="menu-tile active-tile" id="tile-alarm"><div class="tile-accent"></div><div class="tile-icon">🔔</div><div><div class="tile-label">eBay-Alarm</div><div class="tile-sub">Suchaufträge · Treffer</div></div></div>
     <div class="menu-tile inactive"><div class="tile-icon">🛒</div><div><div class="tile-label">Einkauf anlegen</div><div class="tile-sub">Kommt bald</div></div></div>
     <div class="menu-tile inactive"><div class="tile-icon">⚙️</div><div><div class="tile-label">Einstellungen</div><div class="tile-sub">Kommt bald</div></div></div>
   </div>
@@ -8026,7 +8027,7 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </div>
 
 <!-- MENU OVERLAY -->
-<!-- EBAY-ALARM (v2.21.0) -->
+<!-- EBAY-ALARM (v2.22.0) -->
 <div class="screen hidden" id="screen-alarm">
   <div class="sub-header">
     <button class="menu-btn" onclick="openMenu()">☰</button>
@@ -8036,19 +8037,25 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   </div>
   <div class="sub-content">
     <div class="kimp-pills-row" style="flex-shrink:0">
-      <button class="kimp-pill" type="button" data-al-tab="produkte" onclick="alShowTab('produkte')">Produkte</button>
+      <button class="kimp-pill" type="button" data-al-tab="produkte" onclick="alShowTab('produkte')">Suchaufträge</button>
       <button class="kimp-pill" type="button" data-al-tab="treffer" onclick="alShowTab('treffer')">Treffer</button>
       <button class="kimp-pill" type="button" data-al-tab="regeln" onclick="alShowTab('regeln')">Regeln</button>
     </div>
     <div id="al-msg" class="al-msg" style="display:none" role="status"></div>
 
     <div id="al-tab-produkte" class="al-tab">
-      <button class="al-btn al-btn-main" type="button" id="al-p-new" onclick="alNewProduct()">+ Neues Produkt</button>
+      <button class="al-btn al-btn-main" type="button" id="al-p-new" onclick="alNewProduct()">+ Neuer Suchauftrag</button>
       <div id="al-product-list" class="al-tab"></div>
       <form id="al-p-form" class="s-card al-tab" style="display:none" onsubmit="alSaveProduct(event)">
-        <div class="s-card-title" id="al-p-title" style="margin:0">Neues Produkt</div>
+        <div class="s-card-title" id="al-p-title" style="margin:0">Neuer Suchauftrag</div>
         <div class="ba-field"><label for="al-p-name">Name (erscheint in der Nachricht)</label><input id="al-p-name" autocomplete="off" placeholder="z. B. Expansion Pak N64" /></div>
-        <div class="ba-field"><label for="al-p-suche">Schlagwörter für eBay *</label><input id="al-p-suche" maxlength="100" autocomplete="off" placeholder="z. B. Nintendo 64 Expansion Pak" /></div>
+        <div class="ba-field"><label for="al-p-suche">Schlagwörter (müssen alle im Titel stehen) *</label><input id="al-p-suche" maxlength="100" autocomplete="off" placeholder="z. B. Nintendo 64 Expansion Pak" /></div>
+        <div class="al-part">EBAY-KATEGORIE</div>
+        <div class="al-sub">Oberkategorie genügt, die Unterkategorien sind dann alle dabei.</div>
+        <div id="al-p-kats" class="al-tab"></div>
+        <div class="ba-field"><label for="al-p-katsuche">oder Kategorie suchen</label><input id="al-p-katsuche" autocomplete="off" placeholder="z. B. Konsolen" oninput="alSearchCats()" /></div>
+        <div id="al-p-kattreffer"></div>
+        <div class="al-part">PREIS UND ZUSTAND</div>
         <div class="ba-field"><label for="al-p-max">Max. Einkauf inkl. Versand (€) *</label><input id="al-p-max" inputmode="decimal" autocomplete="off" /></div>
         <div class="ba-field"><label for="al-p-zustand">Zustand</label><select id="al-p-zustand"><option>nur funktionsfähig</option><option>defekt ok</option></select></div>
         <div class="ba-field"><label for="al-p-aus">Titel enthält nicht (mit Komma, auch Wortteile)</label><input id="al-p-aus" autocomplete="off" placeholder="z. B. Hülle, Anleitung, Repro" /></div>
@@ -8056,8 +8063,7 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
           <div class="ba-field"><label for="al-p-vk">Üblicher VK (€), für die Marge</label><input id="al-p-vk" inputmode="decimal" autocomplete="off" /></div>
           <div class="ba-field"><label for="al-p-versand">Unser Versand beim Verkauf (€)</label><input id="al-p-versand" inputmode="decimal" autocomplete="off" /></div>
         </div>
-        <div class="ba-field"><label for="al-p-kat">eBay-Kategorie-Nummer (optional)</label><input id="al-p-kat" inputmode="numeric" autocomplete="off" /></div>
-        <div class="s-toggle-row"><span>Aktiv</span><label class="switch"><input type="checkbox" id="al-p-aktiv" aria-label="Produkt aktiv" /><span class="knob"></span></label></div>
+        <div class="s-toggle-row"><span>Aktiv</span><label class="switch"><input type="checkbox" id="al-p-aktiv" aria-label="Suchauftrag aktiv" /><span class="knob"></span></label></div>
         <button class="al-btn al-btn-main" type="submit" id="al-p-save">Speichern</button>
         <div class="al-grid2">
           <button class="al-btn" type="button" onclick="alCloseProduct()">Abbrechen</button>
@@ -8067,14 +8073,14 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
     </div>
 
     <div id="al-tab-treffer" class="al-tab">
-      <button class="al-btn al-btn-main" type="button" onclick="alNewProduct()">+ Neues Produkt</button>
+      <button class="al-btn al-btn-main" type="button" onclick="alNewProduct()">+ Neuer Suchauftrag</button>
       <div id="al-hit-list" class="al-tab"></div>
     </div>
 
     <div id="al-tab-regeln" class="al-tab">
       <div id="al-rule-view" class="al-tab">
         <button class="al-btn al-btn-main" type="button" id="al-push-btn" onclick="alEnablePush()">Push auf diesem Gerät aktivieren</button>
-        <div class="al-sub">Regeln gelten für alle Produkte. Zum Ändern antippen.</div>
+        <div class="al-sub">Regeln gelten für alle Suchaufträge. Zum Ändern antippen.</div>
         <div id="al-rule-list" class="al-tab"></div>
         <div class="al-grid2">
           <button class="al-btn" type="button" id="al-r-new" onclick="alEditRule(null)">+ Neue Regel</button>
@@ -8114,7 +8120,7 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   </div>
 </div>
 <script>
-// ── EBAY-ALARM (v2.21.0) ──
+// ── EBAY-ALARM (v2.22.0) ──
 // eBay_Suchliste: die Produkte. Dazu zwei allgemeine Regeltabellen, verbunden über Kategorie + Typ + Regel:
 // Rule_Condition (WENN, eine Zeile pro Bedingung) und Rule_Action (DANN, eine Zeile pro Aktion).
 // Jede Regel gilt für alle Produkte. Gesucht und gesendet wird von der Cloud Function ebay-alarm.
@@ -8238,8 +8244,8 @@ function alRenderProducts(){
     return '<div class="s-card al-row"><div class="al-row-main" role="button" tabindex="0" onclick="alEditProduct(\'' + r.id + '\')">' +
       '<div class="al-title">' + alEsc(f.Produkt || f.Suchbegriff || 'ohne Namen') + '</div>' +
       '<div class="al-sub">„' + alEsc(f.Suchbegriff) + '“ · max. ' + alEur(f['Max-EK']) + ' · ' + alEsc(f.Zustand || 'nur funktionsfähig') + '</div></div>' +
-      '<label class="switch"><input type="checkbox" aria-label="Produkt aktiv" ' + (f.Aktiv ? 'checked' : '') + ' onchange="alToggleRows(AL_PROD, [\'' + r.id + '\'], this)" /><span class="knob"></span></label></div>';
-  }).join('') : '<div class="s-card al-sub">Noch kein Produkt angelegt. Tippe oben auf „+ Neues Produkt“.</div>';
+      '<label class="switch"><input type="checkbox" aria-label="Suchauftrag aktiv" ' + (f.Aktiv ? 'checked' : '') + ' onchange="alToggleRows(AL_PROD, [\'' + r.id + '\'], this)" /><span class="knob"></span></label></div>';
+  }).join('') : '<div class="s-card al-sub">Noch kein Suchauftrag angelegt. Tippe oben auf „+ Neuer Suchauftrag“.</div>';
 }
 async function alToggleRows(table, ids, box){
   var on = box.checked;
@@ -8251,11 +8257,54 @@ async function alToggleRows(table, ids, box){
   } catch (e) { box.checked = !on; alErr(e); }
   box.disabled = false;
 }
+// ── eBay-Kategorien: ebay-kategorien.txt, je Zeile Nummer, Oberkategorie, Name ──
+var AL_GAMES = '1249', alCats = null, alCat = ''; // 1249 = PC- & Videospiele
+async function alLoadCats(){
+  if (alCats) return;
+  try {
+    var res = await fetch('ebay-kategorien.txt');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    var cats = {'': {kids: []}}, lines = (await res.text()).trim().split('\n');
+    lines.forEach(function(l){ var p = l.split('\t'); cats[p[0]] = {id: p[0], parent: p[1], name: p[2], kids: []}; });
+    lines.forEach(function(l){ var p = l.split('\t'); cats[p[1]].kids.push(p[0]); });
+    Object.keys(cats).forEach(function(k){ cats[k].kids.sort(function(a, b){ return (b === AL_GAMES) - (a === AL_GAMES) || cats[a].name.localeCompare(cats[b].name, 'de'); }); });
+    alCats = cats; alSetCat(alCat); alSearchCats();
+  } catch (e) { alEl('al-p-kats').innerHTML = '<div class="al-msg al-msg-err">Kategorien konnten nicht geladen werden, die gespeicherte Auswahl bleibt erhalten.</div>'; }
+}
+function alCatPath(id){ var p = []; while (id && alCats[id]) { p.unshift(id); id = alCats[id].parent; } return p; }
+function alCatText(id){ return alCatPath(id).map(function(i){ return alCats[i].name; }).join(' › '); }
+// Eine Auswahl je Ebene: Oberkategorie, Unterkategorie 1, Unterkategorie 2 …
+function alSetCat(id){
+  alCat = id;
+  if (!alCats) { alEl('al-p-kats').innerHTML = '<div class="al-sub">Lade Kategorien…</div>'; return; }
+  var path = alCatPath(id), html = '';
+  if (id && !path.length) html = '<div class="al-sub">Gespeicherte Kategorie ' + alEsc(id) + ' ist nicht in der Liste.</div>';
+  [''].concat(path).forEach(function(parent, level){
+    var kids = alCats[parent].kids;
+    if (!kids.length) return;
+    html += '<div class="ba-field"><label for="al-k-' + level + '">' + (level ? 'Unterkategorie ' + level : 'Oberkategorie') + '</label><select id="al-k-' + level + '" onchange="alSetCat(this.value)">' +
+      '<option value="' + parent + '">' + (level ? 'alle in „' + alEsc(alCats[parent].name) + '“' : 'alle Kategorien') + '</option>' +
+      kids.map(function(k){ return '<option value="' + k + '"' + (k === path[level] ? ' selected' : '') + '>' + alEsc(alCats[k].name) + '</option>'; }).join('') + '</select></div>';
+  });
+  alEl('al-p-kats').innerHTML = html;
+}
+function alSearchCats(){
+  var words = alEl('al-p-katsuche').value.toLowerCase().split(/\s+/).filter(Boolean), out = alEl('al-p-kattreffer');
+  if (!alCats || words.join('').length < 3) { out.innerHTML = ''; return; }
+  // Das letzte Wort muss im Namen selbst stehen, die übrigen irgendwo im Pfad. Videospiele zuerst, dann die oberen Ebenen.
+  var hits = Object.keys(alCats).filter(function(id){
+    if (!id || alCats[id].name.toLowerCase().indexOf(words[words.length - 1]) < 0) return false;
+    var text = alCatText(id).toLowerCase(); return words.every(function(w){ return text.indexOf(w) >= 0; });
+  }).map(function(id){ var p = alCatPath(id); return {id: id, rank: (p[0] === AL_GAMES ? 0 : 10) + p.length}; }).sort(function(a, b){ return a.rank - b.rank; });
+  out.innerHTML = hits.slice(0, 15).map(function(h){ return '<button class="al-btn" type="button" style="display:block;width:100%;text-align:left;margin-bottom:6px;font-weight:400" onclick="alPickCat(\'' + h.id + '\')">' + alEsc(alCatText(h.id)) + '</button>'; }).join('') +
+    '<div class="al-sub">' + (hits.length > 15 ? hits.length + ' Kategorien gefunden, die ersten 15 werden gezeigt.' : hits.length ? '' : 'Keine Kategorie gefunden.') + '</div>';
+}
+function alPickCat(id){ alSetCat(id); alEl('al-p-katsuche').value = ''; alEl('al-p-kattreffer').innerHTML = ''; }
 function alNewProduct(){ alShowTab('produkte'); alEditProduct(null); }
 function alEditProduct(id){
   var f = id ? alProds.filter(function(r){ return r.id === id; })[0].fields : {Aktiv: true};
   alEditId = id;
-  alEl('al-p-title').textContent = id ? 'Produkt bearbeiten' : 'Neues Produkt';
+  alEl('al-p-title').textContent = id ? 'Suchauftrag bearbeiten' : 'Neuer Suchauftrag';
   alEl('al-p-name').value = f.Produkt || '';
   alEl('al-p-suche').value = f.Suchbegriff || '';
   alEl('al-p-max').value = alNumOut(f['Max-EK']);
@@ -8263,7 +8312,8 @@ function alEditProduct(id){
   alEl('al-p-aus').value = f['Titel enthält nicht'] || '';
   alEl('al-p-vk').value = alNumOut(f['Üblicher VK']);
   alEl('al-p-versand').value = alNumOut(f['Eigener Versand']);
-  alEl('al-p-kat').value = f['eBay-Kategorie'] || '';
+  alEl('al-p-katsuche').value = ''; alEl('al-p-kattreffer').innerHTML = '';
+  alSetCat(id ? f['eBay-Kategorie'] || '' : AL_GAMES); alLoadCats();
   alEl('al-p-aktiv').checked = !!f.Aktiv;
   alEl('al-p-delete').style.visibility = id ? '' : 'hidden';
   alMsg('');
@@ -8273,21 +8323,20 @@ function alEditProduct(id){
 function alCloseProduct(){ alEl('al-p-form').style.display = 'none'; alEl('al-product-list').style.display = alEl('al-p-new').style.display = ''; alMsg(''); }
 async function alSaveProduct(ev){
   ev.preventDefault();
-  var q = alEl('al-p-suche').value.trim(), max = alNum('al-p-max'), vk = alNum('al-p-vk'), ship = alNum('al-p-versand'), kat = alEl('al-p-kat').value.trim();
+  var q = alEl('al-p-suche').value.trim(), max = alNum('al-p-max'), vk = alNum('al-p-vk'), ship = alNum('al-p-versand');
   if (!q) return alMsg('Bitte Schlagwörter eintragen.', true);
   if (!(max > 0)) return alMsg('Bitte einen maximalen Einkaufspreis eintragen, z. B. 24,90.', true);
   if (Number.isNaN(vk) || Number.isNaN(ship)) return alMsg('Bitte Beträge als Zahl eintragen, z. B. 24,90.', true);
-  if (kat && !/^\d+$/.test(kat)) return alMsg('Die Kategorie-Nummer darf nur Ziffern enthalten.', true);
   alMsg('Speichere…'); alEl('al-p-save').disabled = true;
   try {
     await alWrite(AL_PROD, [{id: alEditId, fields: {Produkt: alEl('al-p-name').value.trim() || q, Suchbegriff: q, 'Max-EK': max, Zustand: alEl('al-p-zustand').value,
-      'Titel enthält nicht': alEl('al-p-aus').value.trim(), 'Üblicher VK': vk, 'Eigener Versand': ship, 'eBay-Kategorie': kat, Aktiv: alEl('al-p-aktiv').checked}}]);
+      'Titel enthält nicht': alEl('al-p-aus').value.trim(), 'Üblicher VK': vk, 'Eigener Versand': ship, 'eBay-Kategorie': alCat, Aktiv: alEl('al-p-aktiv').checked}}]);
     alCloseProduct(); await alLoad();
   } catch (e) { alErr(e); }
   alEl('al-p-save').disabled = false;
 }
 async function alDeleteProduct(){
-  if (!alEditId || !confirm('Dieses Produkt endgültig löschen?')) return;
+  if (!alEditId || !confirm('Diesen Suchauftrag endgültig löschen?')) return;
   try { await alWrite(AL_PROD, [], [alEditId]); alCloseProduct(); await alLoad(); } catch (e) { alErr(e); }
 }
 
@@ -8314,8 +8363,8 @@ function alRenderStatus(){
   alEl('al-status').innerHTML = '<div class="s-card-title">Status</div>' +
     '<div class="al-sub" style="line-height:1.7">Letzter Lauf: ' + alEsc(lines[0]) +
     '<br>eBay-Abrufe am Tag des letzten Laufs: ' + (row && +alJson(row).calls || 0) + ' von 5.000' +
-    '<br>Geplant: mindestens ' + plan.toLocaleString('de-DE') + ' pro Tag bei ' + count + (count === 1 ? ' aktiven Produkt' : ' aktiven Produkten') + '</div>' +
-    (plan > 4000 ? '<div class="al-msg al-msg-err" style="margin-top:8px">Zu viele Abrufe: Bitte in der Regel ein längeres Suchintervall wählen oder Produkte abschalten.</div>' : '') +
+    '<br>Geplant: mindestens ' + plan.toLocaleString('de-DE') + ' pro Tag bei ' + count + (count === 1 ? ' aktiven Suchauftrag' : ' aktiven Suchaufträgen') + '</div>' +
+    (plan > 4000 ? '<div class="al-msg al-msg-err" style="margin-top:8px">Zu viele Abrufe: Bitte in der Regel ein längeres Suchintervall wählen oder Suchaufträge abschalten.</div>' : '') +
     (lines.length > 1 ? '<div class="al-msg al-msg-err" style="margin-top:8px;white-space:pre-line">' + alEsc(lines.slice(1).join('\n')) + '</div>' : '');
 }
 function alEditRule(nr){
@@ -8327,7 +8376,7 @@ function alEditRule(nr){
   alEl('al-form-title').textContent = isNew ? 'Neue Regel' : 'Regel ' + nr;
   alEl('al-f-name').value = isNew ? '' : alRuleName(nr);
   var fixed = isNew ? [] : alRows(alConds, nr).filter(function(r){ return known.indexOf(r.fields.Bedingung) < 0; }).map(function(r){ return r.fields.Bedingung + ' ' + r.fields.Operator + ' ' + r.fields.Wert; });
-  alEl('al-f-fest').textContent = (isNew ? AL_PRICE + ' <= Max-EK' : fixed.join(' · ')) + ' (Max-EK steht beim Produkt)';
+  alEl('al-f-fest').textContent = (isNew ? AL_PRICE + ' <= Max-EK' : fixed.join(' · ')) + ' (Max-EK steht beim Suchauftrag)';
   if (!Array.prototype.some.call(sel.options, function(o){ return o.value === iv; })) sel.add(new Option('alle ' + iv + ' Minuten', iv));
   sel.value = iv;
   alEl('al-f-region').value = alVal(alCond(src, 'Region')) || 'EU';
