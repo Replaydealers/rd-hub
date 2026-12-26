@@ -1,13 +1,14 @@
 <!--
 ================================================================================
   RD Hub – Replay Dealers GbR
-  Version:  2.23.0
-  SW Cache: rd-hub-v103
+  Version:  2.24.0
+  SW Cache: rd-hub-v104
   Build:    dynamisch via GitHub API (letzter Commit auf main)
 ================================================================================
 
   CHANGELOG
   ─────────────────────────────────────────────────────────────────────────────
+  v2.24.0 (2026-12-27)  eBay-Alarm: Treffer einzeln oder alle ausblenden und wieder einblenden
   v2.23.0 (2026-12-27)  Sicherheit: keine Schlüssel mehr im Code. Airtable und Apps Scripts laufen über den Zwischendienst hub-api, Gerät einmal mit Passwort freischalten, PIN prüft der Server
   v2.22.0 (2026-12-26)  eBay-Alarm: „Produkte“ heißen jetzt „Suchaufträge“; eBay-Kategorie über Oberkategorie/Unterkategorien oder Suche wählbar (Liste in ebay-kategorien.txt)
   v2.21.0 (2026-12-26)  eBay-Alarm: Produkte in eigener Tabelle eBay_Suchliste, dazu wenige Regeln für alle Produkte (Suchintervall, Region, Mindestmarge, Gebühren, Push pro Gerät mit eigenen Zeiten)
@@ -773,7 +774,7 @@ select.kimp-status-select:disabled{opacity:.6;cursor:default}
 .al-row-main{flex:1;min-width:0;cursor:pointer}
 .al-title{font-size:15px;font-weight:600;overflow-wrap:anywhere}
 .al-sub{font-size:12px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
-.al-hit{display:flex;gap:12px;color:inherit;text-decoration:none}
+.al-hit{display:flex;gap:12px;color:inherit;text-decoration:none;flex:1;min-width:0}
 .al-hit img,.al-noimg{width:72px;height:72px;border-radius:var(--radius-sm);object-fit:cover;flex-shrink:0;background:var(--card2)}
 .al-noimg{display:flex;align-items:center;justify-content:center;font-size:24px}
 </style>
@@ -787,8 +788,8 @@ select.kimp-status-select:disabled{opacity:.6;cursor:default}
     <div class="rd">Replay Dealers</div>
     <div class="name">RD Hub</div>
     <div class="lock-versions">
-      <span>APP v2.23.0</span>
-      <span>SW rd-hub-v103</span>
+      <span>APP v2.24.0</span>
+      <span>SW rd-hub-v104</span>
     </div>
     <div class="lock-build-label" style="margin-top:14px">Letzter Build</div>
     <div class="lock-build" id="build-date">…</div>
@@ -8066,7 +8067,7 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </div>
 
 <!-- MENU OVERLAY -->
-<!-- EBAY-ALARM (v2.22.0) -->
+<!-- EBAY-ALARM (v2.24.0) -->
 <div class="screen hidden" id="screen-alarm">
   <div class="sub-header">
     <button class="menu-btn" onclick="openMenu()">☰</button>
@@ -8159,7 +8160,7 @@ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   </div>
 </div>
 <script>
-// ── EBAY-ALARM (v2.22.0) ──
+// ── EBAY-ALARM (v2.24.0) ──
 // eBay_Suchliste: die Produkte. Dazu zwei allgemeine Regeltabellen, verbunden über Kategorie + Typ + Regel:
 // Rule_Condition (WENN, eine Zeile pro Bedingung) und Rule_Action (DANN, eine Zeile pro Aktion).
 // Jede Regel gilt für alle Produkte. Gesucht und gesendet wird von der Cloud Function ebay-alarm.
@@ -8260,19 +8261,46 @@ async function alLoad(){
 function alOpen(){ if (!document.querySelector('[data-al-tab].kimp-pill-active')) alShowTab('produkte'); alLoad(); }
 
 // ── Treffer ──
+// Ausgeblendete Treffer stehen als Kennungen im Parameter der Trefferliste. Die Function ändert dort nur Status und Systemdaten.
+var alShowHidden = false;
+function alHits(){ var row = alListRow(); return row && alJson(row).hits || []; }
+function alHitKey(h){ return (String(h.itemId || h.url) + '@' + Date.parse(h.foundAt)).replace(/[^\w@|.-]/g, ''); }
+function alHidden(){ var out = {}; (alParams(alListRow()).Ausgeblendet || '').split(' ').forEach(function(k){ if (k) out[k] = 1; }); return out; }
+async function alHideHits(keys, hide){
+  try {
+    await alFetchAll(); // aktueller Stand, falls ein zweites Gerät etwas geändert hat
+    var row = alListRow(), params = alParams(row), hidden = alHidden();
+    keys.forEach(function(k){ if (hide) hidden[k] = 1; else delete hidden[k]; });
+    // Nur Treffer merken, die noch in der Liste stehen
+    params.Ausgeblendet = alHits().map(alHitKey).filter(function(k){ return hidden[k]; }).join(' ');
+    var text = alParamText(params);
+    await alWrite(AL_ACT, [{id: row.id, fields: {Parameter: text}}]);
+    row.fields.Parameter = text; alRender(); alMsg('');
+  } catch (e) { alErr(e); }
+}
+function alHideAll(){
+  var hidden = alHidden(), keys = alHits().map(alHitKey).filter(function(k){ return !hidden[k]; });
+  if (confirm('Alle ' + keys.length + ' Treffer ausblenden?')) alHideHits(keys, true);
+}
 function alRenderHits(){
-  var row = alListRow(), hits = row && alJson(row).hits || [];
-  alEl('al-hit-list').innerHTML = hits.length ? hits.map(function(h){
+  var all = alHits(), hidden = alHidden(), off = all.filter(function(h){ return hidden[alHitKey(h)]; });
+  if (!off.length) alShowHidden = false;
+  var hits = alShowHidden ? off : all.filter(function(h){ return !hidden[alHitKey(h)]; });
+  var btn = function(text, call){ return '<button class="al-btn" type="button" onclick="' + call + '">' + text + '</button>'; };
+  alEl('al-hit-list').innerHTML = (alShowHidden ? '<div class="al-sub">Ausgeblendete Treffer</div>' : '') + (hits.length ? hits.map(function(h){
     var url = alEbayUrl(h.url), img = alImgUrl(h.image);
     var ship = typeof h.shipping !== 'number' ? 'Versand unklar' : (h.shipping === 0 ? 'Versand gratis' : '+ ' + alEur(h.shipping) + ' Versand');
     var when = new Date(h.foundAt).toLocaleString('de-DE', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-    return '<a class="s-card al-hit"' + (url ? ' href="' + alEsc(url) + '" target="_blank" rel="noopener"' : '') + '>' +
+    return '<div class="s-card" style="display:flex;gap:8px;align-items:flex-start"><a class="al-hit"' + (url ? ' href="' + alEsc(url) + '" target="_blank" rel="noopener"' : '') + '>' +
       (img ? '<img src="' + alEsc(img) + '" alt="" loading="lazy" />' : '<div class="al-noimg">🛒</div>') +
       '<div style="min-width:0;flex:1"><div class="al-sub">' + alEsc(h.product) + '</div><div class="al-title">' + alEsc(h.title) + '</div>' +
       '<div style="margin-top:4px"><b>' + alEur(h.total) + '</b> <span class="al-sub">(' + alEur(h.price) + ' ' + ship + ', max. ' + alEur(h.maxPrice) + ')</span></div>' +
       (typeof h.margin === 'number' ? '<div style="font-weight:600;font-size:13px;color:var(--' + (h.margin >= 0 ? 'green' : 'accent') + ')">Marge ca. ' + alEur(h.margin) + '</div>' : '') +
-      '<div class="al-sub">' + alEsc([h.condition, h.sellerType, h.country, when].filter(Boolean).join(' · ')) + '</div></div></a>';
-  }).join('') : '<div class="s-card al-sub">Noch keine Treffer.</div>';
+      '<div class="al-sub">' + alEsc([h.condition, h.sellerType, h.country, when].filter(Boolean).join(' · ')) + '</div></div></a>' +
+      '<button class="al-btn" type="button" style="width:44px;height:44px;padding:0;flex:none" aria-label="Treffer ' + (alShowHidden ? 'einblenden' : 'ausblenden') + '" onclick="alHideHits([\'' + alEsc(alHitKey(h)) + '\'], ' + !alShowHidden + ')">' + (alShowHidden ? '↩' : '✕') + '</button></div>';
+  }).join('') : '<div class="s-card al-sub">' + (off.length ? 'Alle Treffer sind ausgeblendet.' : 'Noch keine Treffer.') + '</div>') +
+    (!alShowHidden && hits.length > 1 ? btn('Alle ausblenden', 'alHideAll()') : '') +
+    (off.length ? btn(alShowHidden ? 'Zurück zu den Treffern' : 'Ausgeblendete anzeigen (' + off.length + ')', 'alShowHidden=!alShowHidden;alRenderHits()') : '');
 }
 
 // ── Produkte ──
