@@ -1,13 +1,14 @@
 <!--
 ================================================================================
   RD Hub – Replay Dealers GbR
-  Version:  2.25.0
-  SW Cache: rd-hub-v105
+  Version:  2.25.1
+  SW Cache: rd-hub-v106
   Build:    dynamisch via GitHub API (letzter Commit auf main)
 ================================================================================
 
   CHANGELOG
   ─────────────────────────────────────────────────────────────────────────────
+  v2.25.1 (2026-12-28)  SKU Eintragung: Karten symmetrisch – Titel und Variante sind auf allen Karten gleich hoch, ohne Variante bleibt die Zeile frei
   v2.25.0 (2026-12-28)  SKU Eintragung: gekaufte Variante (PIMP_Variante, z. B. „Speicherkapazität: 16 GB“) auf der Karte anzeigen
   v2.24.0 (2026-12-27)  eBay-Alarm: Treffer einzeln oder alle ausblenden und wieder einblenden
   v2.23.0 (2026-12-27)  Sicherheit: keine Schlüssel mehr im Code. Airtable und Apps Scripts laufen über den Zwischendienst hub-api, Gerät einmal mit Passwort freischalten, PIN prüft der Server
@@ -790,8 +791,8 @@ select.kimp-status-select:disabled{opacity:.6;cursor:default}
     <div class="rd">Replay Dealers</div>
     <div class="name">RD Hub</div>
     <div class="lock-versions">
-      <span>APP v2.25.0</span>
-      <span>SW rd-hub-v105</span>
+      <span>APP v2.25.1</span>
+      <span>SW rd-hub-v106</span>
     </div>
     <div class="lock-build-label" style="margin-top:14px">Letzter Build</div>
     <div class="lock-build" id="build-date">…</div>
@@ -1963,8 +1964,20 @@ function loadPimp() {
       data.records.forEach(function(rec) {
         wrap.appendChild(buildSkuCard(rec));
       });
+      alignSkuCards();
     });
 }
+
+// Titel und Variante auf allen Karten gleich hoch, damit Infos und Ziffernblock auf einer Linie liegen.
+function alignSkuCards() {
+  ['.sku-card-title', '.sku-card-variant'].forEach(function(sel) {
+    var els = Array.prototype.slice.call(document.querySelectorAll('#sku-cards-wrap ' + sel));
+    els.forEach(function(el) { el.style.minHeight = ''; });
+    var max = els.reduce(function(m, el) { return Math.max(m, parseFloat(getComputedStyle(el).height) || 0); }, 0);
+    els.forEach(function(el) { el.style.minHeight = max + 'px'; });
+  });
+}
+window.addEventListener('resize', alignSkuCards);
 
 
 function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -1983,7 +1996,7 @@ function buildSkuCard(rec) {
   card.className = 'sku-card';
   card.innerHTML =
     '<div class="sku-card-title">' + escHtml(title) + '</div>' +
-    (variant ? '<div class="sku-card-variant">' + escHtml(variant) + '</div>' : '') +
+    '<div class="sku-card-variant">' + escHtml(variant) + '</div>' +
     '<div class="sku-card-meta"><span class="sku-meta-label">Käufer</span><span>' + escHtml(buyer) + '</span></div>' +
     '<div class="sku-card-meta"><span class="sku-meta-label">Bestellung</span><span>' + escHtml(order) + '</span></div>' +
     '<div class="sku-card-meta"><span class="sku-meta-label">Datum</span><span>' + date + '</span></div>' +
